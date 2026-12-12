@@ -1,0 +1,3 @@
+[submodule "video2x-android"]
+	path = video2x-android
+	url = https://github.com/peanutandwine/video2x-android.git
