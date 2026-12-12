@@ -69,27 +69,43 @@ jobs:
           git -C scripts/work/libplacebo submodule update --init --recursive --depth 1
           test -f scripts/work/libplacebo/3rdparty/fast_float/include/fast_float/fast_float.h || find scripts/work/libplacebo -path '*/fast_float/fast_float.h' -print -quit | grep -q .
 
-      - name: Fix FFmpeg Vulkan header selection
+      - name: Patch FFmpeg Vulkan portability compatibility
         working-directory: video2x-android
         shell: bash
         run: |
           set -euo pipefail
           VK_HEADER="$PWD/scripts/work/vulkan-headers/include/vulkan/vulkan_core.h"
-          test -f "$VK_HEADER"
+          FFMPEG_VK="$PWD/scripts/work/ffmpeg/libavutil/hwcontext_vulkan.c"
+          test -s "$VK_HEADER"
+          test -s "$FFMPEG_VK"
           VK_VERSION="$(awk '/^#define VK_HEADER_VERSION / {print $3; exit}' "$VK_HEADER")"
           echo "Vulkan-Headers version: $VK_VERSION"
           test "${VK_VERSION:-0}" -ge 277
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("scripts/build_ffmpeg.sh")
-          s = p.read_text()
-          old = '--extra-cflags="-O2 -fPIC -I$PREFIX/include"'
-          new = '--extra-cflags="-O2 -fPIC -I$WORK_DIR/vulkan-headers/include -I$PREFIX/include"'
-          if old not in s:
-              raise SystemExit("Could not locate FFmpeg extra-cflags line; refusing unsafe patch")
-          p.write_text(s.replace(old, new, 1))
+          import re
+
+          source = Path("scripts/work/ffmpeg/libavutil/hwcontext_vulkan.c")
+          text = source.read_text()
+          marker = "#define VK_ENABLE_BETA_EXTENSIONS"
+          compatibility = (
+              marker + "\n"
+              "#ifndef VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME\n"
+              '#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"\n'
+              "#endif"
+          )
+          if "VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME" not in text:
+              raise SystemExit("FFmpeg source does not reference the expected Vulkan extension")
+          if "#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME" not in text:
+              if marker not in text:
+                  raise SystemExit("FFmpeg Vulkan source layout changed; refusing an unsafe patch")
+              text = text.replace(marker, compatibility, 1)
+              source.write_text(text)
+          if not re.search(r'#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"', text):
+              raise SystemExit("Vulkan portability compatibility definition was not installed")
+          print("FFmpeg Vulkan portability extension compatibility: OK")
           PY
-          grep -n -- '--extra-cflags=' scripts/build_ffmpeg.sh
+          grep -n -A3 -B1 'VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME' scripts/work/ffmpeg/libavutil/hwcontext_vulkan.c
 
       - name: Build FFmpeg, ncnn, libplacebo and libvideo2x
         working-directory: video2x-android
