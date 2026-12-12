@@ -1,0 +1,2 @@
+Video2X for Android upstream commit: 3226b39902914002aeba3ea050cab0e4a8b3d8a0
+Pinned as git submodule at: video2x-android/
