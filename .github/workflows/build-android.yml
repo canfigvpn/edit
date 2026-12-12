@@ -21,13 +21,13 @@ jobs:
     timeout-minutes: 240
     steps:
       - name: Checkout project and source submodule
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
           fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -55,7 +55,7 @@ jobs:
           python3 -m pip install --user --break-system-packages "meson==1.5.2"
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
 
@@ -68,6 +68,28 @@ jobs:
           git -C scripts/work/libplacebo submodule sync --recursive
           git -C scripts/work/libplacebo submodule update --init --recursive --depth 1
           test -f scripts/work/libplacebo/3rdparty/fast_float/include/fast_float/fast_float.h || find scripts/work/libplacebo -path '*/fast_float/fast_float.h' -print -quit | grep -q .
+
+      - name: Fix FFmpeg Vulkan header selection
+        working-directory: video2x-android
+        shell: bash
+        run: |
+          set -euo pipefail
+          VK_HEADER="$PWD/scripts/work/vulkan-headers/include/vulkan/vulkan_core.h"
+          test -f "$VK_HEADER"
+          VK_VERSION="$(awk '/^#define VK_HEADER_VERSION / {print $3; exit}' "$VK_HEADER")"
+          echo "Vulkan-Headers version: $VK_VERSION"
+          test "${VK_VERSION:-0}" -ge 277
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("scripts/build_ffmpeg.sh")
+          s = p.read_text()
+          old = '--extra-cflags="-O2 -fPIC -I$PREFIX/include"'
+          new = '--extra-cflags="-O2 -fPIC -I$WORK_DIR/vulkan-headers/include -I$PREFIX/include"'
+          if old not in s:
+              raise SystemExit("Could not locate FFmpeg extra-cflags line; refusing unsafe patch")
+          p.write_text(s.replace(old, new, 1))
+          PY
+          grep -n -- '--extra-cflags=' scripts/build_ffmpeg.sh
 
       - name: Build FFmpeg, ncnn, libplacebo and libvideo2x
         working-directory: video2x-android
