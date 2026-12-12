@@ -59,6 +59,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Fetch upstream sources and initialize nested dependencies
+        working-directory: video2x-android
+        run: |
+          set -euo pipefail
+          chmod +x scripts/*.sh
+          ./scripts/fetch_sources.sh
+          git -C scripts/work/libplacebo submodule sync --recursive
+          git -C scripts/work/libplacebo submodule update --init --recursive --depth 1
+          test -f scripts/work/libplacebo/3rdparty/fast_float/include/fast_float/fast_float.h || find scripts/work/libplacebo -path '*/fast_float/fast_float.h' -print -quit | grep -q .
+
       - name: Build FFmpeg, ncnn, libplacebo and libvideo2x
         working-directory: video2x-android
         env:
