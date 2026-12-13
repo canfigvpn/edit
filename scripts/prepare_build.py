@@ -532,8 +532,8 @@ loc = loc.replace(
 )
 
 loc = loc.replace(
-    '    )\n    private val fa = mapOf(',
-    '''        "视频处理" to "Video processing",
+    '        "models-nose · x2 · 无降噪" to "models-nose · x2 · no denoise"\n    )\n    private val fa = mapOf(',
+    '''        "models-nose · x2 · 无降噪" to "models-nose · x2 · no denoise",\n        "视频处理" to "Video processing",
         "Video2X 视频超分 / 插帧任务" to "Video2X video upscaling / frame interpolation",
         "选择图片或视频" to "Choose image or video",
         "选择模型包（zip）" to "Choose model package (ZIP)",
@@ -547,8 +547,8 @@ loc = loc.replace(
     1
 )
 loc = loc.replace(
-    '    )\n\n    fun translate(',
-    '''        "视频处理" to "پردازش ویدئو",
+    '        "models-nose · x2 · 无降噪" to "models-nose · x2 · بدون نویزگیری"\n    )\n\n    fun translate(',
+    '''        "models-nose · x2 · 无降噪" to "models-nose · x2 · بدون نویزگیری",\n        "视频处理" to "پردازش ویدئو",
         "Video2X 视频超分 / 插帧任务" to "افزایش وضوح و میان‌یابی فریم Video2X",
         "选择图片或视频" to "انتخاب تصویر یا ویدئو",
         "选择模型包（zip）" to "انتخاب بسته مدل (ZIP)",
