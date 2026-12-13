@@ -156,4 +156,22 @@ copy_new = '''            // These AnimeVideoV3 files have byte-identical weight
 '''
 replace_once(assets, copy_old, copy_new, 'val sourceAssetPath = when (assetPath)')
 
+# Localize the remaining Android app/resource labels to Persian.
+strings = ROOT / "app/src/main/res/values/strings.xml"
+strings_old = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Video2X</string>
+    <string name="channel_name">视频处理</string>
+    <string name="channel_desc">Video2X 视频超分 / 插帧任务</string>
+</resources>
+"""
+strings_new = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">بهبوددهنده ویدئو</string>
+    <string name="channel_name">پردازش ویدئو</string>
+    <string name="channel_desc">وظیفه افزایش وضوح ویدئو و افزایش نرخ فریم</string>
+</resources>
+"""
+replace_once(strings, strings_old, strings_new, "بهبوددهنده ویدئو")
+
 print("[optimize] all source patches applied")
