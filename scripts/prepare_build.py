@@ -530,6 +530,51 @@ loc = loc.replace(
 }
 '''
 )
+
+loc = loc.replace(
+    '    )\n    private val fa = mapOf(',
+    '''        "视频处理" to "Video processing",
+        "Video2X 视频超分 / 插帧任务" to "Video2X video upscaling / frame interpolation",
+        "选择图片或视频" to "Choose image or video",
+        "选择模型包（zip）" to "Choose model package (ZIP)",
+        "选择视频" to "Choose video",
+        "Anime4K v4 A+A" to "Anime4K v4 A+A",
+        "Anime4K v4 B+B" to "Anime4K v4 B+B",
+        "Anime4K v4 C+A" to "Anime4K v4 C+A",
+        "Anime4K v4.1 GAN" to "Anime4K v4.1 GAN"
+    )
+    private val fa = mapOf(''',
+    1
+)
+loc = loc.replace(
+    '    )\n\n    fun translate(',
+    '''        "视频处理" to "پردازش ویدئو",
+        "Video2X 视频超分 / 插帧任务" to "افزایش وضوح و میان‌یابی فریم Video2X",
+        "选择图片或视频" to "انتخاب تصویر یا ویدئو",
+        "选择模型包（zip）" to "انتخاب بسته مدل (ZIP)",
+        "选择视频" to "انتخاب ویدئو",
+        "Anime4K v4 A+A" to "Anime4K v4 A+A",
+        "Anime4K v4 B+B" to "Anime4K v4 B+B",
+        "Anime4K v4 C+A" to "Anime4K v4 C+A",
+        "Anime4K v4.1 GAN" to "Anime4K v4.1 GAN"
+    )
+
+    fun translate(''',
+    1
+)
+loc = loc.replace(
+    '        return source\n    }\n}\n',
+    '''        if (source.startsWith("未在 assets/models 中找到模型")) return label("", "No models found in assets/models. Place models in filesDir/models and restart.", "مدلی در assets/models پیدا نشد؛ مدل‌ها را در filesDir/models قرار دهید و برنامه را دوباره اجرا کنید.")
+        if (source.startsWith("输出 ") && source.contains("超出硬件编码器上限")) return label("", "Output size exceeds the hardware encoder limit. Use libx264 or reduce the scale.", "اندازه خروجی از محدودیت کدک سخت‌افزاری بیشتر است؛ از libx264 استفاده کنید یا ضریب را کاهش دهید.")
+        if (source == "空闲") return label("", "Idle", "آماده")
+        return source
+    }
+}
+''',
+    1
+)
+loc_path.write_text(loc, encoding="utf-8")
+
 loc_path.write_text(loc, encoding="utf-8")
 
 # Localize Android chooser titles as well as Compose labels.
