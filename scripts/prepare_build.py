@@ -425,7 +425,7 @@ service_text = service_text.replace(
     '                    AppLocalization.translate("视频处理", AppSettings.language(this)),'
 ).replace(
     ').apply { description = getString(R.string.channel_desc) }',
-    ').apply { description = AppLocalization.translate("Video2X 视频超分 / 插帧任务", AppSettings.language(this)) }'
+    ').apply { description = AppLocalization.translate("Video2X 视频超分 / 插帧任务", AppSettings.language(this@ProcessingService)) }'
 )
 service_path.write_text(service_text, encoding="utf-8")
 
