@@ -429,6 +429,118 @@ service_text = service_text.replace(
 )
 service_path.write_text(service_text, encoding="utf-8")
 
+
+# Fill in concatenated and parameterized strings, chooser titles, codec/shader
+# descriptions, and every non-model portion of catalog labels.
+loc_path = ROOT / "app/src/main/java/com/video2x/android/Localization.kt"
+loc = loc_path.read_text(encoding="utf-8")
+loc = loc.replace(
+    '        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (hardware, device-dependent)"\n    )',
+    '''        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (hardware, device-dependent)",
+        "「选择」会弹出应用列表，可选相册、第三方文件管理器（如 MT 管理器）等；「系统文件」直接调用系统文档选择器。视频与图片都可以选。" to "Choose opens an app picker (Gallery or file managers); System files opens Android's document picker. Videos and images are supported.",
+        "留空 = 按「输入分辨率 × 倍率」自动计算（推荐）；填写则按填写尺寸输出。" to "Leave blank to calculate from input resolution × scale (recommended); otherwise the entered dimensions are used.",
+        "0 = 质量优先：libx264 走 CRF（可变码率自动缩体积）；硬件编码无 CRF，按输出分辨率给质量目标码率 + VBR 缩减体积。" to "0 = quality priority: libx264 uses CRF; hardware encoding uses a resolution-based target bitrate with VBR.",
+        "图片模式：输出为 PNG（无损），不需要选择编码器与码率。支持 png / jpg / webp / bmp / tiff；GIF 等多帧格式不支持。" to "Image mode outputs lossless PNG; no encoder or bitrate is needed. PNG/JPG/WebP/BMP/TIFF are supported; animated formats such as GIF are not.",
+        "本机 GPU 驱动只支持 Vulkan 1.1，libplacebo 无法初始化。已自动改用内置 Vulkan 1.1 渲染器执行同一份 Anime4K 着色器，画质一致，速度可能略慢。" to "This GPU driver supports Vulkan 1.1 only, so the built-in Vulkan 1.1 renderer is used instead of libplacebo. Quality is unchanged; processing may be slower.",
+        "RIFE 补帧模型（v4 系列 5 个）已随 APK 内置，开箱即用。此处可额外导入其他版本的 RIFE 模型（上游全部版本合计约 474MB）。超分模型（Real-ESRGAN / Real-CUGAN / Anime4K）同样已内置。" to "Five RIFE v4 models are bundled with the APK. Additional versions can be imported here. Upscaling models are also bundled.",
+        "模型包为 zip，内部结构应为 rife/<模型名>/flownet.param 与 flownet.bin；也可以直接使用上游仓库 models/ 目录的原始结构（带不带 rife/ 前缀都支持）。" to "The ZIP must contain rife/<model-name>/flownet.param and flownet.bin. The upstream models/ directory structure is also supported, with or without the rife/ prefix.",
+        "开启后，启动应用时会自动向 GitHub 查询最新版本；发现新版本会弹窗提示，点「更新」跳转 Release 页面下载。在更新弹窗中勾选「不再提示」再点「跳过」，同样会关闭此开关。" to "When enabled, the app checks GitHub on startup and prompts you if an update is available. Choosing Don't remind me and then Skip also disables this setting.",
+        "「选择」会弹出应用列表，可选相册、第三方文件管理器（如 MT 管理器）等。" to "Choose opens an app picker with Gallery and third-party file managers.",
+        "旋转 / 翻转由纯软件滤镜（libavfilter）完成，不经过 GPU，因此不会触发超分时遇到的横屏卡死问题。" to "Rotation and flipping use the software libavfilter pipeline, not the GPU, avoiding landscape freezes during upscaling.",
+        "Anime4K v4 A（快速）" to "Anime4K v4 A (Fast)",
+        "Anime4K v4 B（较好）" to "Anime4K v4 B (Better)",
+        "Anime4K v4 C（最好/较慢）" to "Anime4K v4 C (Best / slower)",
+        "realesr-animevideov3（动画视频，推荐）" to "realesr-animevideov3 (anime video, recommended)",
+        "realesrgan-plus（通用，仅 x4）" to "realesrgan-plus (general, x4 only)",
+        "realesrgan-plus-anime（动画，仅 x4）" to "realesrgan-plus-anime (anime, x4 only)",
+        "realesr-generalv3（通用，仅 x4）" to "realesr-generalv3 (general, x4 only)",
+        "models-se · x2 · 无降噪" to "models-se · x2 · no denoise",
+        "models-se · x2 · 保守" to "models-se · x2 · conservative",
+        "models-se · x2 · 降噪1x" to "models-se · x2 · denoise 1x",
+        "models-se · x2 · 降噪2x" to "models-se · x2 · denoise 2x",
+        "models-se · x2 · 降噪3x" to "models-se · x2 · denoise 3x",
+        "models-se · x3 · 保守" to "models-se · x3 · conservative",
+        "models-se · x3 · 无降噪" to "models-se · x3 · no denoise",
+        "models-se · x3 · 降噪3x" to "models-se · x3 · denoise 3x",
+        "models-se · x4 · 保守" to "models-se · x4 · conservative",
+        "models-se · x4 · 无降噪" to "models-se · x4 · no denoise",
+        "models-se · x4 · 降噪3x" to "models-se · x4 · denoise 3x",
+        "models-pro · x2 · 保守" to "models-pro · x2 · conservative",
+        "models-pro · x2 · 无降噪" to "models-pro · x2 · no denoise",
+        "models-pro · x2 · 降噪3x" to "models-pro · x2 · denoise 3x",
+        "models-pro · x3 · 保守" to "models-pro · x3 · conservative",
+        "models-pro · x3 · 无降噪" to "models-pro · x3 · no denoise",
+        "models-pro · x3 · 降噪3x" to "models-pro · x3 · denoise 3x",
+        "models-nose · x2 · 无降噪" to "models-nose · x2 · no denoise"
+    )'''
+)
+loc = loc.replace(
+    '        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (سخت‌افزاری)"\n    )',
+    '''        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (سخت‌افزاری)",
+        "「选择」会弹出应用列表，可选相册、第三方文件管理器（如 MT 管理器）等；「系统文件」直接调用系统文档选择器。视频与图片都可以选。" to "با انتخاب، فهرست برنامه‌ها مانند گالری و فایل‌منیجرها باز می‌شود؛ فایل‌های سیستم، انتخاب‌گر فایل اندروید را باز می‌کند. ویدئو و تصویر پشتیبانی می‌شوند.",
+        "留空 = 按「输入分辨率 × 倍率」自动计算（推荐）；填写则按填写尺寸输出。" to "خالی بگذارید تا اندازه بر اساس وضوح ورودی × ضریب محاسبه شود (پیشنهادی)؛ در غیر این صورت اندازه واردشده اعمال می‌شود.",
+        "0 = 质量优先：libx264 走 CRF（可变码率自动缩体积）；硬件编码无 CRF，按输出分辨率给质量目标码率 + VBR 缩减体积。" to "صفر = اولویت کیفیت: libx264 از CRF استفاده می‌کند؛ کدگذاری سخت‌افزاری نرخ بیت هدف را بر اساس وضوح خروجی و VBR تنظیم می‌کند.",
+        "图片模式：输出为 PNG（无损），不需要选择编码器与码率。支持 png / jpg / webp / bmp / tiff；GIF 等多帧格式不支持。" to "حالت تصویر: خروجی PNG بدون افت کیفیت است و به کدک یا نرخ بیت نیاز ندارد. فرمت‌های PNG/JPG/WebP/BMP/TIFF پشتیبانی می‌شوند؛ GIF پشتیبانی نمی‌شود.",
+        "本机 GPU 驱动只支持 Vulkan 1.1，libplacebo 无法初始化。已自动改用内置 Vulkan 1.1 渲染器执行同一份 Anime4K 着色器，画质一致，速度可能略慢。" to "درایور GPU این دستگاه فقط از Vulkan 1.1 پشتیبانی می‌کند و libplacebo راه‌اندازی نشد. رندرکننده داخلی Vulkan 1.1 جایگزین شده است؛ کیفیت یکسان است اما ممکن است سرعت کمتر باشد.",
+        "RIFE 补帧模型（v4 系列 5 个）已随 APK 内置，开箱即用。此处可额外导入其他版本的 RIFE 模型（上游全部版本合计约 474MB）。超分模型（Real-ESRGAN / Real-CUGAN / Anime4K）同样已内置。" to "پنج مدل RIFE نسخه ۴ همراه APK نصب شده‌اند. از این بخش می‌توانید نسخه‌های دیگر RIFE را وارد کنید. مدل‌های افزایش وضوح نیز داخلی هستند.",
+        "模型包为 zip，内部结构应为 rife/<模型名>/flownet.param 与 flownet.bin；也可以直接使用上游仓库 models/ 目录的原始结构（带不带 rife/ 前缀都支持）。" to "بسته ZIP باید شامل مسیر rife/<model-name>/flownet.param و flownet.bin باشد. ساختار اصلی پوشه models/ نیز با پیشوند rife/ یا بدون آن پشتیبانی می‌شود.",
+        "开启后，启动应用时会自动向 GitHub 查询最新版本；发现新版本会弹窗提示，点「更新」跳转 Release 页面下载。在更新弹窗中勾选「不再提示」再点「跳过」，同样会关闭此开关。" to "با فعال‌سازی، برنامه هنگام اجرا نسخه جدید را در GitHub بررسی می‌کند و در صورت وجود نسخه تازه پیام می‌دهد. انتخاب «دیگر یادآوری نکن» و سپس «رد کردن» نیز این گزینه را خاموش می‌کند.",
+        "「选择」会弹出应用列表，可选相册、第三方文件管理器（如 MT 管理器）等。" to "با انتخاب، فهرست برنامه‌ها مانند گالری و فایل‌منیجرها باز می‌شود.",
+        "旋转 / 翻转由纯软件滤镜（libavfilter）完成，不经过 GPU，因此不会触发超分时遇到的横屏卡死问题。" to "چرخش و وارونگی با فیلتر نرم‌افزاری libavfilter انجام می‌شود و از GPU استفاده نمی‌کند؛ بنابراین مشکل هنگ‌کردن هنگام پردازش افقی رخ نمی‌دهد.",
+        "Anime4K v4 A（快速）" to "Anime4K v4 A (سریع)",
+        "Anime4K v4 B（较好）" to "Anime4K v4 B (بهتر)",
+        "Anime4K v4 C（最好/较慢）" to "Anime4K v4 C (بهترین / کندتر)",
+        "realesr-animevideov3（动画视频，推荐）" to "realesr-animevideov3 (ویدئوی انیمه، پیشنهادی)",
+        "realesrgan-plus（通用，仅 x4）" to "realesrgan-plus (عمومی، فقط x4)",
+        "realesrgan-plus-anime（动画，仅 x4）" to "realesrgan-plus-anime (انیمه، فقط x4)",
+        "realesr-generalv3（通用，仅 x4）" to "realesr-generalv3 (عمومی، فقط x4)",
+        "models-se · x2 · 无降噪" to "models-se · x2 · بدون نویزگیری",
+        "models-se · x2 · 保守" to "models-se · x2 · محافظه‌کارانه",
+        "models-se · x2 · 降噪1x" to "models-se · x2 · نویزگیری 1x",
+        "models-se · x2 · 降噪2x" to "models-se · x2 · نویزگیری 2x",
+        "models-se · x2 · 降噪3x" to "models-se · x2 · نویزگیری 3x",
+        "models-se · x3 · 保守" to "models-se · x3 · محافظه‌کارانه",
+        "models-se · x3 · 无降噪" to "models-se · x3 · بدون نویزگیری",
+        "models-se · x3 · 降噪3x" to "models-se · x3 · نویزگیری 3x",
+        "models-se · x4 · 保守" to "models-se · x4 · محافظه‌کارانه",
+        "models-se · x4 · 无降噪" to "models-se · x4 · بدون نویزگیری",
+        "models-se · x4 · 降噪3x" to "models-se · x4 · نویزگیری 3x",
+        "models-pro · x2 · 保守" to "models-pro · x2 · محافظه‌کارانه",
+        "models-pro · x2 · 无降噪" to "models-pro · x2 · بدون نویزگیری",
+        "models-pro · x2 · 降噪3x" to "models-pro · x2 · نویزگیری 3x",
+        "models-pro · x3 · 保守" to "models-pro · x3 · محافظه‌کارانه",
+        "models-pro · x3 · 无降噪" to "models-pro · x3 · بدون نویزگیری",
+        "models-pro · x3 · 降噪3x" to "models-pro · x3 · نویزگیری 3x",
+        "models-nose · x2 · 无降噪" to "models-nose · x2 · بدون نویزگیری"
+    )'''
+)
+loc = loc.replace(
+    '        return source\n    }\n}\n',
+    '''        if (source.startsWith("需要「所有文件访问」权限才能输出到 ")) return label("", "All-files access permission is required to save to ", "برای ذخیره در مسیر نیاز به مجوز دسترسی به همه فایل‌ها دارید: ") + source.substringAfter("需要「所有文件访问」权限才能输出到 ")
+        if (source.startsWith("模型准备失败：")) return label("", "Model preparation failed: ", "آماده‌سازی مدل ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("日志文件创建失败：")) return label("", "Could not create log file: ", "ساخت فایل گزارش ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("已导入 ")) return label("", "Imported: ", "وارد شد: ") + source.removePrefix("已导入 ")
+        if (source.startsWith("正在导入，请勿退出")) return label("", "Importing. Please keep the app open…", "در حال وارد کردن؛ برنامه را نبندید…")
+        if (source.startsWith("包里没找到可用模型")) return label("", "No usable models found in the archive.", "مدل معتبری در بسته پیدا نشد.")
+        if (source.startsWith("没有可用的文件选择器")) return label("", "No file picker is available", "انتخاب‌گر فایل در دسترس نیست")
+        if (source.startsWith("已导入 ")) return label("", "Imported ", "وارد شد: ") + source.removePrefix("已导入 ")
+        if (source.startsWith("处理异常：仅完成 ")) return label("", "Processing error: only ", "خطای پردازش: فقط ") + source.removePrefix("处理异常：仅完成 ")
+        return source
+    }
+}
+'''
+)
+loc_path.write_text(loc, encoding="utf-8")
+
+# Localize Android chooser titles as well as Compose labels.
+for ui_name in ("MainActivity.kt", "SettingsScreen.kt", "RotationScreen.kt"):
+    ui_path = ROOT / "app/src/main/java/com/video2x/android" / ui_name
+    ui_text = ui_path.read_text(encoding="utf-8")
+    ui_text = ui_text.replace('Intent.createChooser(inner, "选择图片或视频")', 'Intent.createChooser(inner, AppLocalization.translate("选择图片或视频", AppSettings.language(context)))')
+    ui_text = ui_text.replace('Intent.createChooser(inner, "选择模型包（zip）")', 'Intent.createChooser(inner, AppLocalization.translate("选择模型包（zip）", AppSettings.language(context)))')
+    ui_text = ui_text.replace('Intent.createChooser(inner, "选择视频")', 'Intent.createChooser(inner, AppLocalization.translate("选择视频", AppSettings.language(context)))')
+    ui_path.write_text(ui_text, encoding="utf-8")
+
 print("[i18n] three-language switcher and UI localization patches applied")
 
 print("[optimize] all source patches applied")
