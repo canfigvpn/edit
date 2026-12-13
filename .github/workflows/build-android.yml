@@ -130,6 +130,61 @@ jobs:
               "realesrgan_->tilesize = 96;",
           )
           PY
+ 
+      - name: Apply mobile GPU memory and CPU limits
+        working-directory: video2x-android
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def patch(path, old, new, marker):
+              p = Path(path)
+              if not p.is_file():
+                  raise SystemExit(f"Required source missing: {path}")
+              text = p.read_text()
+              if marker in text:
+                  print(f"Already patched: {path}")
+                  return
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"Unsafe patch in {path}: expected one anchor, found {count}")
+              p.write_text(text.replace(old, new, 1))
+              print(f"Patched: {path}")
+
+          patch(
+              "scripts/work/video2x/third_party/librealesrgan_ncnn_vulkan/src/realesrgan.cpp",
+              "    net.opt.use_int8_arithmetic = false;\n",
+              "    net.opt.use_int8_arithmetic = false;\n"
+              "    net.opt.num_threads = 2;  // Limit CPU-side preprocessing on mobile.\n",
+              "net.opt.num_threads = 2;",
+          )
+          patch(
+              "scripts/work/video2x/src/filter_realesrgan.cpp",
+              """    if (heap_budget > 1900) {
+                  realesrgan_->tilesize = 200;
+              } else if (heap_budget > 550) {
+                  realesrgan_->tilesize = 100;
+              } else if (heap_budget > 190) {
+                  realesrgan_->tilesize = 64;
+              } else {
+                  realesrgan_->tilesize = 32;
+              }
+          """,
+              """    if (heap_budget > 1900) {
+                  realesrgan_->tilesize = 96;
+              } else if (heap_budget > 550) {
+                  realesrgan_->tilesize = 64;
+              } else if (heap_budget > 190) {
+                  realesrgan_->tilesize = 48;
+              } else {
+                  realesrgan_->tilesize = 32;
+              }
+          """,
+              "realesrgan_->tilesize = 96;",
+          )
+          PY
 
       - name: Patch FFmpeg Vulkan portability compatibility
         working-directory: video2x-android
