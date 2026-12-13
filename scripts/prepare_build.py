@@ -704,15 +704,6 @@ replace_once(
             // --- 输入尺寸探测""",
     "if (abortRequested) {",
 )
-replace_once(
-    processing,
-    """                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    if (req.transform != 0) {""",
-    """                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    if (abortRequested) return@async -2
-                    if (req.transform != 0) {""",
-    "if (abortRequested) return@async -2",
-)
 replace_once(processing, """            val worker = async(Dispatchers.IO) {
                 if (req.transform != 0) {
 """, """            val worker = async(Dispatchers.IO) {
@@ -721,6 +712,7 @@ replace_once(processing, """            val worker = async(Dispatchers.IO) {
                 val oldPriority = android.os.Process.getThreadPriority(android.os.Process.myTid())
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    if (abortRequested) return@async -2
                     if (req.transform != 0) {
 """, "val oldPriority = android.os.Process.getThreadPriority")
 replace_once(processing, """                    }
