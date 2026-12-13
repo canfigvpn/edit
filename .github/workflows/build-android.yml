@@ -96,9 +96,9 @@ jobs:
           text = source.read_text()
           marker = "#define VK_ENABLE_BETA_EXTENSIONS"
           compatibility = (
-              marker + "\n"
-              "#ifndef VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME\n"
-              '#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"\n'
+              marker + "\\n"
+              "#ifndef VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME\\n"
+              '#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"\\n'
               "#endif"
           )
           if "VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME" not in text:
@@ -118,6 +118,9 @@ jobs:
         working-directory: video2x-android
         env:
           JOBS: '2'
+          VIDEO2X_COMMIT: 7db9c18d6278bbad9c3eda0e4e4ae210f9a688eb
+          NCNN_COMMIT: a6d3ef5a0bb59fb496c553c3ef54d141642b4fc5
+          VULKAN_HEADERS_COMMIT: 27673755cc88467e5d201001df7152475275a97f
         run: |
           set -euo pipefail
           chmod +x scripts/*.sh
@@ -148,7 +151,7 @@ jobs:
           echo "Model asset size:"
           du -sh app/src/main/assets/models
           echo "Bundled RIFE models:"
-          find app/src/main/assets/models/rife -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+          find app/src/main/assets/models/rife -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort
 
       - name: Build release APK
         working-directory: video2x-android
