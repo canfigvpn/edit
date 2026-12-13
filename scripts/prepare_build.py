@@ -874,7 +874,7 @@ replace_once(ui, """        // ---- 算法 ----
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 图片输入不支持插帧""", "        // ---- 算法 ----\n        Card(")
 replace_once(ui, "        // 图片输出为 PNG（无损），没有编码器与码率的概念 —— 整块隐藏\n",
-    "        }\n        // 图片输出为 PNG（无损），没有编码器与码率的概念 —— 整块隐藏\n",
+    "        }\n        }\n        // 图片输出为 PNG（无损），没有编码器与码率的概念 —— 整块隐藏\n",
     "        }\n        // 图片输出为 PNG")
 replace_once(ui, """        // ---- 执行 ----
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -890,8 +890,10 @@ replace_once(ui, """        // ---- 执行 ----
 """, "        // ---- 执行 ----\n        Card(")
 replace_once(ui, """        if (!vm.ready) {
 """, """        }
+        }
         if (!vm.ready) {
 """, """        }
+        }
         if (!vm.ready) {""")
 
 print("[mobile] background lifecycle, resource safeguards, and maximalist UI patches applied")
