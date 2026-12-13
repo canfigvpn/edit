@@ -174,4 +174,261 @@ strings_new = """<?xml version="1.0" encoding="utf-8"?>
 """
 replace_once(strings, strings_old, strings_new, "بهبوددهنده ویدئو")
 
+
+# ---------------------------------------------------------------------------
+# Three-language UI localization (original Chinese, English, Persian).
+localization = r'''package com.video2x.android
+
+import androidx.compose.material3.Text as MaterialText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+
+val LocalAppLanguage = compositionLocalOf { "zh" }
+
+object AppLocalization {
+    private val en = mapOf(
+        "菜单" to "Menu", "设置" to "Settings", "视频旋转" to "Video rotation",
+        "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）" to "Video upscaling / frame interpolation (libvideo2x + FFmpeg + ncnn/Vulkan)",
+        "未知" to "Unknown", "输入图片" to "Input image", "输入视频" to "Input video",
+        "选择" to "Choose", "系统文件" to "System files", "去授权" to "Grant permission",
+        "算法" to "Algorithm", "着色器" to "Shader", "输出倍率" to "Output scale",
+        "手动宽（可选）" to "Custom width (optional)", "手动高（可选）" to "Custom height (optional)",
+        "模型" to "Model", "超分倍率" to "Upscaling factor",
+        "模型组合（变体 · 倍率 · 降噪）" to "Model preset (variant · scale · denoise)",
+        "尚未导入补帧模型，请到右上角「设置」页导入。" to "No frame interpolation model imported. Import one from Settings.",
+        "插帧倍数" to "Frame multiplier", "视频编码器" to "Video encoder",
+        "码率（bit/s，0 = 自动）" to "Bitrate (bit/s, 0 = automatic)",
+        "输出文件" to "Output file", "开始" to "Start", "中止" to "Cancel",
+        "返回" to "Back", "补帧模型（RIFE）" to "Frame interpolation models (RIFE)",
+        "尚未导入任何模型，插帧功能暂不可用。" to "No models imported. Frame interpolation is unavailable.",
+        "删除" to "Delete", "导入中…" to "Importing…", "导入模型包" to "Import model package",
+        "更新" to "Updates", "当前版本：" to "Current version: ", "自动检查更新" to "Check for updates automatically",
+        "检查中…" to "Checking…", "检查更新" to "Check for updates", "关于" to "About",
+        "版本：" to "Version: ", "模型目录：" to "Model directory: ", "输出目录：" to "Output directory: ",
+        "变换（可多选组合）" to "Transform (multiple selections allowed)",
+        "顺时针旋转 90°" to "Rotate clockwise 90°", "逆时针旋转 90°" to "Rotate counterclockwise 90°",
+        "水平翻转" to "Flip horizontally", "垂直翻转" to "Flip vertically",
+        "开始旋转" to "Start rotation", "选择视频" to "Choose video",
+        "最新版本：" to "Latest version: ", "不再提示" to "Don't remind me", "跳过" to "Skip",
+        "Anime4K（GLSL 着色器）" to "Anime4K (GLSL shader)",
+        "Real-ESRGAN（ncnn）" to "Real-ESRGAN (ncnn)",
+        "Real-CUGAN（ncnn）" to "Real-CUGAN (ncnn)", "RIFE（插帧）" to "RIFE (frame interpolation)",
+        "H.264 / libx264（软编码，最稳）" to "H.264 / libx264 (software, most reliable)",
+        "MPEG-4（软编码，兼容性最好）" to "MPEG-4 (software, widest compatibility)",
+        "H.264 / MediaCodec（硬件编码，挑设备）" to "H.264 / MediaCodec (hardware, device-dependent)",
+        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (hardware, device-dependent)",
+        "点击「更新」将打开浏览器，跳转到 GitHub Release 页面下载。" to "Choose Update to open the browser and download from GitHub Releases."
+    )
+    private val fa = mapOf(
+        "菜单" to "منو", "设置" to "تنظیمات", "视频旋转" to "چرخش ویدئو",
+        "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）" to "افزایش وضوح ویدئو / میان‌یابی فریم",
+        "未知" to "نامشخص", "输入图片" to "تصویر ورودی", "输入视频" to "ویدئوی ورودی",
+        "选择" to "انتخاب", "系统文件" to "فایل‌های سیستم", "去授权" to "اعطای مجوز",
+        "算法" to "الگوریتم", "着色器" to "شیدر", "输出倍率" to "ضریب خروجی",
+        "手动宽（可选）" to "عرض دستی (اختیاری)", "手动高（可选）" to "ارتفاع دستی (اختیاری)",
+        "模型" to "مدل", "超分倍率" to "ضریب افزایش وضوح",
+        "模型组合（变体 · 倍率 · 降噪）" to "ترکیب مدل (گونه · ضریب · نویزگیری)",
+        "尚未导入补帧模型，请到右上角「设置」页导入。" to "مدل میان‌یابی فریم وارد نشده؛ از بخش تنظیمات آن را وارد کنید.",
+        "插帧倍数" to "ضریب میان‌یابی فریم", "视频编码器" to "کدک ویدئو",
+        "码率（bit/s，0 = 自动）" to "نرخ بیت (bit/s، صفر = خودکار)",
+        "输出文件" to "فایل خروجی", "开始" to "شروع", "中止" to "توقف",
+        "返回" to "بازگشت", "补帧模型（RIFE）" to "مدل‌های میان‌یابی فریم (RIFE)",
+        "尚未导入任何模型，插帧功能暂不可用。" to "هنوز مدلی وارد نشده و میان‌یابی فریم در دسترس نیست.",
+        "删除" to "حذف", "导入中…" to "در حال وارد کردن…", "导入模型包" to "وارد کردن بسته مدل",
+        "更新" to "به‌روزرسانی", "当前版本：" to "نسخه فعلی: ", "自动检查更新" to "بررسی خودکار به‌روزرسانی",
+        "检查中…" to "در حال بررسی…", "检查更新" to "بررسی به‌روزرسانی", "关于" to "درباره",
+        "版本：" to "نسخه: ", "模型目录：" to "مسیر مدل‌ها: ", "输出目录：" to "مسیر خروجی: ",
+        "变换（可多选组合）" to "تغییر (امکان انتخاب چند مورد)",
+        "顺时针旋转 90°" to "چرخش ۹۰ درجه ساعت‌گرد", "逆时针旋转 90°" to "چرخش ۹۰ درجه پادساعت‌گرد",
+        "水平翻转" to "وارونگی افقی", "垂直翻转" to "وارونگی عمودی",
+        "开始旋转" to "شروع چرخش", "选择视频" to "انتخاب ویدئو",
+        "最新版本：" to "آخرین نسخه: ", "不再提示" to "دیگر یادآوری نکن", "跳过" to "رد کردن",
+        "点击「更新」将打开浏览器，跳转到 GitHub Release 页面下载。" to "با انتخاب به‌روزرسانی، صفحه انتشار GitHub برای دانلود باز می‌شود.",
+        "Anime4K（GLSL 着色器）" to "Anime4K (شیدر GLSL)",
+        "Real-ESRGAN（ncnn）" to "Real-ESRGAN (ncnn)",
+        "Real-CUGAN（ncnn）" to "Real-CUGAN (ncnn)", "RIFE（插帧）" to "RIFE (میان‌یابی فریم)",
+        "H.264 / libx264（软编码，最稳）" to "H.264 / libx264 (نرم‌افزاری، پایدارتر)",
+        "MPEG-4（软编码，兼容性最好）" to "MPEG-4 (نرم‌افزاری، سازگاری بیشتر)",
+        "H.264 / MediaCodec（硬件编码，挑设备）" to "H.264 / MediaCodec (سخت‌افزاری)",
+        "H.265 / MediaCodec（硬件编码，挑设备）" to "H.265 / MediaCodec (سخت‌افزاری)"
+    )
+
+    fun translate(source: String, language: String): String {
+        if (language == "zh") return source
+        val table = if (language == "fa") fa else en
+        table[source]?.let { return it }
+        val faMode = language == "fa"
+        fun label(zh: String, enText: String, faText: String) = if (faMode) faText else enText
+        if (source.startsWith("native 初始化失败：")) return label("", "Native initialization failed: ", "راه‌اندازی native ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("本次日志：")) return label("", "Current log: ", "گزارش این اجرا: ") + source.substringAfter("：")
+        if (source.startsWith("日志目录：")) return label("", "Log directory: ", "مسیر گزارش‌ها: ") + source.substringAfter("：")
+        if (source.startsWith("当前版本：")) return label("", "Current version: ", "نسخه فعلی: ") + source.substringAfter("：")
+        if (source.startsWith("版本：")) return label("", "Version: ", "نسخه: ") + source.substringAfter("：")
+        if (source.startsWith("模型目录：")) return label("", "Model directory: ", "مسیر مدل‌ها: ") + source.substringAfter("：")
+        if (source.startsWith("输出目录：")) return label("", "Output directory: ", "مسیر خروجی: ") + source.substringAfter("：")
+        if (source.startsWith("已安装 ") && source.contains(" 个模型，占用 ")) {
+            val p = source.removePrefix("已安装 ").split(" 个模型，占用 ")
+            if (p.size == 2) return if (faMode) p[0] + " مدل نصب شده، حجم: " + p[1] else p[0] + " models installed, using " + p[1]
+        }
+        if (source.startsWith("已导入 ") && source.contains(" 个模型：")) {
+            val p = source.removePrefix("已导入 ").split(" 个模型：")
+            if (p.size == 2) return if (faMode) p[0] + " مدل وارد شد: " + p[1] else "Imported " + p[0] + " models: " + p[1]
+        }
+        if (source.startsWith("已删除 ")) return label("", "Deleted: ", "حذف شد: ") + source.removePrefix("已删除 ")
+        if (source.startsWith("删除失败：")) return label("", "Delete failed: ", "حذف ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("导入失败：")) return label("", "Import failed: ", "وارد کردن ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("发现新版本 ")) return label("", "New version available: ", "نسخه جدید پیدا شد: ") + source.removePrefix("发现新版本 ")
+        if (source.startsWith("检查失败：")) return label("", "Check failed: ", "بررسی ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("已是最新版本")) return source.replace("已是最新版本", label("", "Already up to date", "آخرین نسخه نصب است"))
+        if (source.startsWith("正在准备模型")) return label("", "Preparing models…", "در حال آماده‌سازی مدل‌ها…")
+        if (source.startsWith("模型准备失败：")) return label("", "Model preparation failed: ", "آماده‌سازی مدل ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("日志文件创建失败：")) return label("", "Could not create log file: ", "ساخت فایل گزارش ناموفق: ") + source.substringAfter("：")
+        if (source.startsWith("处理中 ")) return source.replace("处理中 ", label("", "Processing ", "در حال پردازش ")).replace(" 帧（", label("", " frames (", " فریم ("))
+        if (source == "处理中…") return label("", "Processing…", "در حال پردازش…")
+        if (source == "启动中…") return label("", "Starting…", "در حال شروع…")
+        if (source == "准备中…") return label("", "Preparing…", "در حال آماده‌سازی…")
+        if (source == "初始化模型…") return label("", "Initializing model…", "در حال راه‌اندازی مدل…")
+        if (source == "导入输入图片…") return label("", "Importing input image…", "در حال وارد کردن تصویر…")
+        if (source == "导入输入视频…") return label("", "Importing input video…", "در حال وارد کردن ویدئو…")
+        if (source.startsWith("完成：")) return label("", "Completed: ", "انجام شد: ") + source.substringAfter("：")
+        if (source.startsWith("失败（错误码 ")) return if (faMode) source.replace("失败（错误码 ", "ناموفق (کد خطا ").replace("），详情见日志文件", ")؛ جزئیات در فایل گزارش") else source.replace("失败（错误码 ", "Failed (error ").replace("），详情见日志文件", "); see log file")
+        if (source.startsWith("异常：")) return label("", "Error: ", "خطا: ") + source.substringAfter("：")
+        if (source.startsWith("处理异常：")) return label("", "Processing error: ", "خطای پردازش: ") + source.substringAfter("：")
+        return source
+    }
+}
+
+@Composable
+fun LocalizedText(
+    text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified, fontStyle: FontStyle? = null,
+    fontWeight: FontWeight? = null, fontFamily: FontFamily? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified, textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null, lineHeight: TextUnit = TextUnit.Unspecified,
+    overflow: TextOverflow = TextOverflow.Clip, softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE, minLines: Int = 1,
+    onTextLayout: (TextLayoutResult) -> Unit = {}, style: TextStyle = TextStyle.Default
+) {
+    MaterialText(
+        text = AppLocalization.translate(text, LocalAppLanguage.current), modifier = modifier,
+        color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight,
+        fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration,
+        textAlign = textAlign, lineHeight = lineHeight, overflow = overflow, softWrap = softWrap,
+        maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style
+    )
+}
+'''
+(ROOT / "app/src/main/java/com/video2x/android/Localization.kt").write_text(localization, encoding="utf-8")
+for ui_name in ("MainActivity.kt", "SettingsScreen.kt", "RotationScreen.kt", "UpdateDialog.kt"):
+    ui_path = ROOT / "app/src/main/java/com/video2x/android" / ui_name
+    ui_text = ui_path.read_text(encoding="utf-8")
+    ui_text = ui_text.replace("import androidx.compose.material3.Text\n", "")
+    ui_text = ui_text.replace("Text(", "LocalizedText(")
+    ui_path.write_text(ui_text, encoding="utf-8")
+    print("[i18n] wrapped visible text in " + ui_name)
+
+settings_path = ROOT / "app/src/main/java/com/video2x/android/AppSettings.kt"
+settings_text = settings_path.read_text(encoding="utf-8")
+settings_text = settings_text.replace(
+    '    private const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"\n',
+    '    private const val KEY_AUTO_CHECK_UPDATE = "auto_check_update"\n    private const val KEY_LANGUAGE = "app_language"\n'
+)
+settings_text = settings_text.replace(
+    '    fun setAutoCheckUpdate(context: Context, enabled: Boolean) {\n        prefs(context).edit().putBoolean(KEY_AUTO_CHECK_UPDATE, enabled).apply()\n    }\n',
+    '    fun setAutoCheckUpdate(context: Context, enabled: Boolean) {\n        prefs(context).edit().putBoolean(KEY_AUTO_CHECK_UPDATE, enabled).apply()\n    }\n\n    fun language(context: Context): String = prefs(context).getString(KEY_LANGUAGE, "zh") ?: "zh"\n\n    fun setLanguage(context: Context, language: String) {\n        if (language in setOf("zh", "en", "fa")) prefs(context).edit().putString(KEY_LANGUAGE, language).apply()\n    }\n'
+)
+settings_path.write_text(settings_text, encoding="utf-8")
+
+main_path = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
+main_text = main_path.read_text(encoding="utf-8")
+main_text = main_text.replace(
+    'import androidx.compose.runtime.Composable\n',
+    'import androidx.compose.runtime.Composable\nimport androidx.compose.runtime.CompositionLocalProvider\n'
+)
+main_text = main_text.replace(
+    'import androidx.compose.ui.platform.LocalContext\n',
+    'import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.platform.LocalLayoutDirection\nimport androidx.compose.ui.unit.LayoutDirection\n'
+)
+main_text = main_text.replace(
+    '        setContent {\n            MaterialTheme {',
+    '        setContent {\n            var appLanguage by remember { mutableStateOf(AppSettings.language(this@MainActivity)) }\n            MaterialTheme {'
+)
+main_text = main_text.replace(
+    '                        MainScreen()\n',
+    '                        CompositionLocalProvider(\n                            LocalAppLanguage provides appLanguage,\n                            LocalLayoutDirection provides if (appLanguage == "fa") LayoutDirection.Rtl else LayoutDirection.Ltr,\n                        ) {\n                            MainScreen(onLanguageChange = { selected ->\n                                appLanguage = selected\n                                AppSettings.setLanguage(this@MainActivity, selected)\n                            })\n                        }\n'
+)
+main_text = main_text.replace(
+    'private fun MainScreen(vm: MainViewModel = viewModel()) {',
+    'private fun MainScreen(onLanguageChange: (String) -> Unit, vm: MainViewModel = viewModel()) {'
+)
+main_text = main_text.replace(
+    '    var showMenu by remember { mutableStateOf(false) }\n',
+    '    var showMenu by remember { mutableStateOf(false) }\n    var showLanguageMenu by remember { mutableStateOf(false) }\n'
+)
+toolbar_old = '''            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "菜单")
+                }
+'''
+toolbar_new = '''            Box {
+                OutlinedButton(onClick = { showLanguageMenu = true }) {
+                    LocalizedText(when (LocalAppLanguage.current) {
+                        "fa" -> "فارسی"
+                        "en" -> "English"
+                        else -> "中文"
+                    })
+                }
+                DropdownMenu(expanded = showLanguageMenu, onDismissRequest = { showLanguageMenu = false }) {
+                    DropdownMenuItem(text = { LocalizedText("中文") }, onClick = {
+                        showLanguageMenu = false
+                        onLanguageChange("zh")
+                    })
+                    DropdownMenuItem(text = { LocalizedText("English") }, onClick = {
+                        showLanguageMenu = false
+                        onLanguageChange("en")
+                    })
+                    DropdownMenuItem(text = { LocalizedText("فارسی") }, onClick = {
+                        showLanguageMenu = false
+                        onLanguageChange("fa")
+                    })
+                }
+            }
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "菜单")
+                }
+'''
+if toolbar_old not in main_text:
+    raise SystemExit("[i18n] toolbar anchor not found")
+main_text = main_text.replace(toolbar_old, toolbar_new, 1)
+main_path.write_text(main_text, encoding="utf-8")
+
+service_path = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
+service_text = service_path.read_text(encoding="utf-8")
+service_text = service_text.replace(
+    '.setContentText(text)',
+    '.setContentText(AppLocalization.translate(text, AppSettings.language(this)))'
+)
+service_text = service_text.replace(
+    '                    getString(R.string.channel_name),',
+    '                    AppLocalization.translate("视频处理", AppSettings.language(this)),'
+).replace(
+    ').apply { description = getString(R.string.channel_desc) }',
+    ').apply { description = AppLocalization.translate("Video2X 视频超分 / 插帧任务", AppSettings.language(this)) }'
+)
+service_path.write_text(service_text, encoding="utf-8")
+
+print("[i18n] three-language switcher and UI localization patches applied")
+
 print("[optimize] all source patches applied")
