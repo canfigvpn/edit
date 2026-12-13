@@ -593,6 +593,36 @@ print("[optimize] all source patches applied")
 
 # Mobile UX, background-task lifecycle, and thermal-load safeguards.
 processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
+replace_once(
+    processing,
+    """        if (intent?.action == ACTION_ABORT) {
+            Video2XNative.abort()
+            return START_NOT_STICKY
+        }
+""",
+    """        if (intent?.action == ACTION_ABORT) {
+            abortRequested = true
+            Video2XNative.abort()
+            scope.launch {
+                delay(250)
+                if (job?.isActive == true) Video2XNative.abort()
+            }
+            return START_NOT_STICKY
+        }
+""",
+    "abortRequested = true",
+)
+replace_once(
+    processing,
+    """        job = scope.launch { runTask(req) }
+        return START_NOT_STICKY
+""",
+    """        abortRequested = false
+        job = scope.launch { runTask(req) }
+        return START_NOT_STICKY
+""",
+    "abortRequested = false",
+)
 replace_once(processing, "import android.app.NotificationManager\n",
     "import android.app.NotificationManager\nimport android.app.PendingIntent\n", "import android.app.PendingIntent")
 replace_once(processing, "import android.os.IBinder\n",
@@ -601,8 +631,9 @@ replace_once(processing, "import kotlinx.coroutines.coroutineScope\n",
     "import kotlinx.coroutines.coroutineScope\nimport kotlinx.coroutines.cancel\n", "import kotlinx.coroutines.cancel")
 replace_once(processing, "    private var job: Job? = null\n",
     """    private var job: Job? = null
+    @Volatile private var abortRequested = false
     private var processingWakeLock: PowerManager.WakeLock? = null
-""", "private var processingWakeLock: PowerManager.WakeLock? = null")
+""", "private var abortRequested = false")
 replace_once(processing, """    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -615,7 +646,12 @@ replace_once(processing, """    override fun onBind(intent: Intent?): IBinder? =
             ProcessBus.request?.let {
                 appendLog(it.logPath, "[app] task removed from Recents; abort requested")
             }
+            abortRequested = true
             Video2XNative.abort()
+            scope.launch {
+                delay(250)
+                if (job?.isActive == true) Video2XNative.abort()
+            }
         }
         super.onTaskRemoved(rootIntent)
     }
@@ -654,6 +690,29 @@ replace_once(processing, """        try {
                 )
             )
 """, "Video2XProcessing")
+replace_once(
+    processing,
+    """            val inFile = FileBridge.importInput(ctx, Uri.parse(req.inUri))
+
+            // --- 输入尺寸探测""",
+    """            val inFile = FileBridge.importInput(ctx, Uri.parse(req.inUri))
+            if (abortRequested) {
+                publish(ProcessStatus(running = false, done = true, success = false, message = "已中止"))
+                return@coroutineScope
+            }
+
+            // --- 输入尺寸探测""",
+    "if (abortRequested) {",
+)
+replace_once(
+    processing,
+    """                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    if (req.transform != 0) {""",
+    """                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    if (abortRequested) return@async -2
+                    if (req.transform != 0) {""",
+    "if (abortRequested) return@async -2",
+)
 replace_once(processing, """            val worker = async(Dispatchers.IO) {
                 if (req.transform != 0) {
 """, """            val worker = async(Dispatchers.IO) {
