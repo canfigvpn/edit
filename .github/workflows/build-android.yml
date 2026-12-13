@@ -26,6 +26,9 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Apply guarded upstream optimizations
+        run: python3 scripts/prepare_build.py video2x-android
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -59,8 +62,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fetch upstream sources and initialize nested dependencies
+      - name: Fetch pinned upstream sources and initialize nested dependencies
         working-directory: video2x-android
+        env:
+          VIDEO2X_COMMIT: 7db9c18d6278bbad9c3eda0e4e4ae210f9a688eb
+          NCNN_COMMIT: a6d3ef5a0bb59fb496c553c3ef54d141642b4fc5
+          VULKAN_HEADERS_COMMIT: 27673755cc88467e5d201001df7152475275a97f
         run: |
           set -euo pipefail
           chmod +x scripts/*.sh
@@ -112,27 +119,93 @@ jobs:
         env:
           JOBS: '2'
         run: |
+          set -euo pipefail
           chmod +x scripts/*.sh
           ./scripts/build_all.sh
 
-      - name: Package native libraries and offline AI models
+      - name: Package native libraries and optimized offline AI models
         working-directory: video2x-android
         run: |
+          set -euo pipefail
           ./scripts/prepare_jni_libs.sh
           mkdir -p app/src/main/assets/models
           cp -a scripts/dist/arm64-v8a/res/. app/src/main/assets/models/
-          test -f app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.param
-          test -f app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.bin
+
+          # Keep the shared AnimeVideoV3 weights once; ModelAssets creates x3/x4 aliases.
+          rm -f \
+            app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.bin \
+            app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.bin
+          test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.bin
+          test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.param
+          test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.param
+          test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.param
+
+          for model in rife-v4 rife-v4.25 rife-v4.25-lite rife-v4.26 rife-v4.6; do
+            test -s "app/src/main/assets/models/rife/$model/flownet.param"
+            test -s "app/src/main/assets/models/rife/$model/flownet.bin"
+          done
+
+          echo "Model asset size:"
+          du -sh app/src/main/assets/models
+          echo "Bundled RIFE models:"
+          find app/src/main/assets/models/rife -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
 
       - name: Build release APK
         working-directory: video2x-android
         run: gradle --no-daemon :app:assembleRelease
 
-      - name: Verify APK output
+      - name: Verify APK contents and output size
         working-directory: video2x-android
         run: |
-          ls -lh app/build/outputs/apk/release/
-          test -n "$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          python3 - "$APK" <<'PY'
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          expected_rife = {
+              "rife-v4", "rife-v4.25", "rife-v4.25-lite",
+              "rife-v4.26", "rife-v4.6",
+          }
+          required_native = {
+              "libvideo2x.so", "libavcodec.so", "libavformat.so",
+              "libavfilter.so", "libavutil.so", "libswscale.so",
+              "libswresample.so", "librealesrgan-ncnn-vulkan.so",
+              "librealcugan-ncnn-vulkan.so", "librife-ncnn-vulkan.so",
+              "libomp.so",
+          }
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              rife_models = {
+                  name.split("/")[3]
+                  for name in names
+                  if name.startswith("assets/models/rife/") and len(name.split("/")) > 4
+              }
+              if rife_models != expected_rife:
+                  raise SystemExit(f"Unexpected RIFE models in APK: {sorted(rife_models)}")
+              for alias in (
+                  "assets/models/realesrgan/realesr-animevideov3-x3.bin",
+                  "assets/models/realesrgan/realesr-animevideov3-x4.bin",
+              ):
+                  if alias in names:
+                      raise SystemExit(f"Duplicate model weight still packaged: {alias}")
+              if "assets/models/realesrgan/realesr-animevideov3-x2.bin" not in names:
+                  raise SystemExit("Canonical AnimeVideoV3 weight is missing")
+              packaged_native = {
+                  name.rsplit("/", 1)[-1]
+                  for name in names
+                  if name.startswith("lib/arm64-v8a/")
+              }
+              missing = required_native - packaged_native
+              if missing:
+                  raise SystemExit(f"Required native libraries missing from APK: {sorted(missing)}")
+              print(f"Verified RIFE models: {', '.join(sorted(rife_models))}")
+              print(f"Verified required native libraries: {len(required_native)}")
+          print(f"APK: {apk}")
+          PY
+          ls -lh "$APK"
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
