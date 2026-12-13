@@ -49,7 +49,7 @@ video_old = '''if [ ! -d video2x ]; then
 fi
 '''
 video_new = '''if [ ! -d video2x ]; then
-  : "\${VIDEO2X_COMMIT:?VIDEO2X_COMMIT must be set to an immutable 40-character commit}"
+  : "${VIDEO2X_COMMIT:?VIDEO2X_COMMIT must be set to an immutable 40-character commit}"
   [[ "$VIDEO2X_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]] || die "VIDEO2X_COMMIT is not a full commit SHA"
   log "clone pinned video2x $VIDEO2X_COMMIT (含 pinned submodules) ..."
   git init video2x
@@ -121,7 +121,7 @@ done
 rm -rf "$RIFE_ROOT/models"
 
 log "Bundled RIFE models:"
-printf '  %s\\n' "$RIFE_ROOT"/*
+printf '  %s\n' "$RIFE_ROOT"/*
 du -sh "$PREFIX/res"
 '''
 replace_once(build, models_old, models_new, 'Do not copy the second tree into the APK')
