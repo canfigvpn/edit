@@ -727,6 +727,28 @@ replace_once(anime, "        enc->thread_count = 0;\n",
 
 # Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
 ui = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
+replace_once(
+    ui,
+    """class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+""",
+    """class MainActivity : ComponentActivity() {
+    override fun onDestroy() {
+        // Back/close exits the task and must stop processing; Home/backgrounding
+        // does not finish the Activity and therefore leaves the foreground service alive.
+        if (isFinishing && !isChangingConfigurations && ProcessBus.status.value.running) {
+            startService(
+                Intent(this, ProcessingService::class.java)
+                    .setAction(ProcessingService.ACTION_ABORT),
+            )
+        }
+        super.onDestroy()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+""",
+    "override fun onDestroy()",
+)
 replace_once(ui, "import androidx.compose.foundation.layout.Arrangement\n",
     "import androidx.compose.foundation.background\nimport androidx.compose.foundation.layout.Arrangement\n",
     "import androidx.compose.foundation.background")
