@@ -589,3 +589,309 @@ for ui_name in ("MainActivity.kt", "SettingsScreen.kt", "RotationScreen.kt"):
 print("[i18n] three-language switcher and UI localization patches applied")
 
 print("[optimize] all source patches applied")
+
+
+# Mobile UX, background-task lifecycle, and thermal-load safeguards.
+processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
+replace_once(processing, "import android.app.NotificationManager\n",
+    "import android.app.NotificationManager\nimport android.app.PendingIntent\n", "import android.app.PendingIntent")
+replace_once(processing, "import android.os.IBinder\n",
+    "import android.os.IBinder\nimport android.os.PowerManager\n", "import android.os.PowerManager")
+replace_once(processing, "import kotlinx.coroutines.coroutineScope\n",
+    "import kotlinx.coroutines.coroutineScope\nimport kotlinx.coroutines.cancel\n", "import kotlinx.coroutines.cancel")
+replace_once(processing, "    private var job: Job? = null\n",
+    """    private var job: Job? = null
+    private var processingWakeLock: PowerManager.WakeLock? = null
+""", "private var processingWakeLock: PowerManager.WakeLock? = null")
+replace_once(processing, """    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+""", """    override fun onBind(intent: Intent?): IBinder? = null
+
+    // Swiping this app away from Recents is an explicit close: abort the native
+    // pipeline. Pressing Home or switching apps does not remove the task.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (job?.isActive == true) {
+            ProcessBus.request?.let {
+                appendLog(it.logPath, "[app] task removed from Recents; abort requested")
+            }
+            Video2XNative.abort()
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onDestroy() {
+        if (job?.isActive == true) Video2XNative.abort()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onCreate() {
+""", "override fun onTaskRemoved(rootIntent: Intent?)")
+replace_once(processing, """        try {
+            publish(
+                ProcessStatus(
+                    running = true,
+                    message = if (req.isImage) "导入输入图片…" else "导入输入视频…",
+                )
+            )
+""", """        try {
+            // Keep the CPU awake while processing continues with the screen off.
+            // Always release in finally; timeout is a final safety net.
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            processingWakeLock = powerManager.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "$packageName:Video2XProcessing",
+            ).apply {
+                setReferenceCounted(false)
+                acquire(6L * 60L * 60L * 1000L)
+            }
+
+            publish(
+                ProcessStatus(
+                    running = true,
+                    message = if (req.isImage) "导入输入图片…" else "导入输入视频…",
+                )
+            )
+""", "Video2XProcessing")
+replace_once(processing, """            val worker = async(Dispatchers.IO) {
+                if (req.transform != 0) {
+""", """            val worker = async(Dispatchers.IO) {
+                // Yield CPU scheduling priority to foreground apps and restore the
+                // pooled dispatcher thread priority when native processing returns.
+                val oldPriority = android.os.Process.getThreadPriority(android.os.Process.myTid())
+                try {
+                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                    if (req.transform != 0) {
+""", "val oldPriority = android.os.Process.getThreadPriority")
+replace_once(processing, """                    }
+                }
+            }
+
+            // 处理期间周期性落盘""", """                    }
+                } finally {
+                    android.os.Process.setThreadPriority(oldPriority)
+                }
+            }
+
+            // 处理期间周期性落盘""", "android.os.Process.setThreadPriority(oldPriority)")
+replace_once(processing, """        } finally {
+            ProcessBus.request = null
+            delay(1200)
+""", """        } finally {
+            processingWakeLock?.let { lock ->
+                if (lock.isHeld) runCatching { lock.release() }
+            }
+            processingWakeLock = null
+            ProcessBus.request = null
+            delay(1200)
+""", "processingWakeLock = null")
+replace_once(processing, """            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+""", """            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                NotificationCompat.Action.Builder(
+                    android.R.drawable.ic_media_pause,
+                    AppLocalization.translate("中止", AppSettings.language(this)),
+                    PendingIntent.getService(
+                        this,
+                        1002,
+                        Intent(this, ProcessingService::class.java).setAction(ACTION_ABORT),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).build(),
+            )
+            .build()
+""", "PendingIntent.getService(")
+
+# Bound CPU worker counts; the GPU remains responsible for model inference.
+native = ROOT / "app/src/main/cpp/video2x_jni.cpp"
+replace_once(native, """    video2x::encoder::EncoderConfig enc_cfg;
+    enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
+""", """    video2x::encoder::EncoderConfig enc_cfg;
+    enc_cfg.thread_count = 2;  // Mobile-safe CPU budget.
+    enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
+""", "enc_cfg.thread_count = 2;")
+replace_once(native, "            c.num_threads = 0;          // 0 = 自动\n",
+    "            c.num_threads = 2;          // Bound CPU workers on mobile devices.\n",
+    "c.num_threads = 2;          // Bound CPU workers")
+replace_once(native, "    enc_ctx->thread_count = 0;  // 自动\n",
+    "    enc_ctx->thread_count = 2;  // Mobile-safe CPU budget.\n",
+    "enc_ctx->thread_count = 2;  // Mobile-safe")
+anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
+replace_once(anime, "        enc->thread_count = 0;\n",
+    "        enc->thread_count = 2;  // Mobile-safe CPU budget.\n",
+    "enc->thread_count = 2;  // Mobile-safe")
+
+# Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
+ui = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
+replace_once(ui, "import androidx.compose.foundation.layout.Arrangement\n",
+    "import androidx.compose.foundation.background\nimport androidx.compose.foundation.layout.Arrangement\n",
+    "import androidx.compose.foundation.background")
+replace_once(ui, "import androidx.compose.material3.Button\n",
+    "import androidx.compose.material3.Button\nimport androidx.compose.material3.Card\nimport androidx.compose.material3.CardDefaults\n",
+    "import androidx.compose.material3.CardDefaults")
+replace_once(ui, "import androidx.compose.material3.MaterialTheme\n",
+    "import androidx.compose.material3.MaterialTheme\nimport androidx.compose.material3.darkColorScheme\n",
+    "import androidx.compose.material3.darkColorScheme")
+replace_once(ui, "import androidx.compose.ui.Alignment\n",
+    "import androidx.compose.ui.Alignment\nimport androidx.compose.ui.graphics.Brush\nimport androidx.compose.ui.graphics.Color\nimport androidx.compose.foundation.shape.RoundedCornerShape\n",
+    "import androidx.compose.ui.graphics.Brush")
+replace_once(ui, """            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+""", """            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFFF4FD8),
+                    onPrimary = Color(0xFF210B2C),
+                    secondary = Color(0xFF39DFFF),
+                    onSecondary = Color(0xFF001B24),
+                    tertiary = Color(0xFFFFD166),
+                    background = Color(0xFF090714),
+                    surface = Color(0xFF171329),
+                    onSurface = Color(0xFFF7F0FF),
+                    error = Color(0xFFFF5370),
+                ),
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090714)) {
+""", "colorScheme = darkColorScheme(")
+replace_once(ui, """        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+""", """        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF090714), Color(0xFF17102C), Color(0xFF090714)),
+                ),
+            )
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+""", "Brush.verticalGradient(")
+hero_old = """        Row(verticalAlignment = Alignment.CenterVertically) {
+            LocalizedText(
+                "Video2X",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "菜单")
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { LocalizedText("设置") },
+                        onClick = {
+                            showMenu = false
+                            showSettings = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { LocalizedText("视频旋转") },
+                        onClick = {
+                            showMenu = false
+                            showRotate = true
+                        },
+                    )
+                }
+            }
+        }
+        LocalizedText(
+            "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
+            style = MaterialTheme.typography.bodySmall,
+        )
+"""
+hero_new = """        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(30.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF28113F)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LocalizedText(
+                        "Video2X",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color(0xFFFFFFFF),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "菜单", tint = Color(0xFFFFD166))
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            DropdownMenuItem(text = { LocalizedText("设置") }, onClick = {
+                                showMenu = false
+                                showSettings = true
+                            })
+                            DropdownMenuItem(text = { LocalizedText("视频旋转") }, onClick = {
+                                showMenu = false
+                                showRotate = true
+                            })
+                        }
+                    }
+                }
+                LocalizedText(
+                    "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFE5C8FF),
+                )
+            }
+        }
+"""
+replace_once(ui, hero_old, hero_new, "containerColor = Color(0xFF28113F)")
+replace_once(ui, """        // ---- 输入 ----
+        Column {
+""", """        // ---- 输入 ----
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF171329)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
+        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+""", "        // ---- 输入 ----\n        Card(")
+replace_once(ui, "        // ---- 权限 ----\n", "        }\n        // ---- 权限 ----\n", "        }\n        // ---- 权限 ----")
+replace_once(ui, """        // ---- 算法 ----
+        // 图片输入不支持插帧""", """        // ---- 算法 ----
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF171329)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
+        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 图片输入不支持插帧""", "        // ---- 算法 ----\n        Card(")
+replace_once(ui, "        // 图片输出为 PNG（无损），没有编码器与码率的概念 —— 整块隐藏\n",
+    "        }\n        // 图片输出为 PNG（无损），没有编码器与码率的概念 —— 整块隐藏\n",
+    "        }\n        // 图片输出为 PNG")
+replace_once(ui, """        // ---- 执行 ----
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+""", """        // ---- 执行 ----
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF24113B)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+""", "        // ---- 执行 ----\n        Card(")
+replace_once(ui, """        if (!vm.ready) {
+""", """        }
+        if (!vm.ready) {
+""", """        }
+        if (!vm.ready) {""")
+
+print("[mobile] background lifecycle, resource safeguards, and maximalist UI patches applied")
