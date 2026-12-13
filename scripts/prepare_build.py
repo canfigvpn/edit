@@ -770,43 +770,16 @@ replace_once(ui, """        modifier = Modifier
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
 """, "Brush.verticalGradient(")
-hero_old = """        Row(verticalAlignment = Alignment.CenterVertically) {
+replace_once(
+    ui,
+    """        Row(verticalAlignment = Alignment.CenterVertically) {
             LocalizedText(
                 "Video2X",
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f),
             )
-            Box {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "菜单")
-                }
-                DropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { LocalizedText("设置") },
-                        onClick = {
-                            showMenu = false
-                            showSettings = true
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { LocalizedText("视频旋转") },
-                        onClick = {
-                            showMenu = false
-                            showRotate = true
-                        },
-                    )
-                }
-            }
-        }
-        LocalizedText(
-            "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
-            style = MaterialTheme.typography.bodySmall,
-        )
-"""
-hero_new = """        Card(
+""",
+    """        Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(30.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF28113F)),
@@ -823,34 +796,26 @@ hero_new = """        Card(
                         color = Color(0xFFFFFFFF),
                         modifier = Modifier.weight(1f),
                     )
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "菜单", tint = Color(0xFFFFD166))
-                        }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            DropdownMenuItem(text = { LocalizedText("设置") }, onClick = {
-                                showMenu = false
-                                showSettings = true
-                            })
-                            DropdownMenuItem(text = { LocalizedText("视频旋转") }, onClick = {
-                                showMenu = false
-                                showRotate = true
-                            })
-                        }
-                    }
-                }
-                LocalizedText(
+""",
+    "containerColor = Color(0xFF28113F)",
+)
+replace_once(
+    ui,
+    """        LocalizedText(
+            "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
+            style = MaterialTheme.typography.bodySmall,
+        )
+""",
+    """                LocalizedText(
                     "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFE5C8FF),
                 )
             }
         }
-"""
-replace_once(ui, hero_old, hero_new, "containerColor = Color(0xFF28113F)")
+""",
+    "color = Color(0xFFE5C8FF)",
+)
 replace_once(ui, """        // ---- 输入 ----
         Column {
 """, """        // ---- 输入 ----
