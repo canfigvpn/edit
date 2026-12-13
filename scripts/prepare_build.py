@@ -772,32 +772,14 @@ replace_once(ui, """        modifier = Modifier
 """, "Brush.verticalGradient(")
 replace_once(
     ui,
-    """        Row(verticalAlignment = Alignment.CenterVertically) {
-            LocalizedText(
-                "Video2X",
-                style = MaterialTheme.typography.headlineSmall,
+    """                style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f),
-            )
 """,
-    """        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF28113F)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 14.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LocalizedText(
-                        "Video2X",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color(0xFFFFFFFF),
-                        modifier = Modifier.weight(1f),
-                    )
+    """                style = MaterialTheme.typography.headlineLarge,
+                color = Color(0xFFFFFFFF),
+                modifier = Modifier.weight(1f),
 """,
-    "containerColor = Color(0xFF28113F)",
+    "typography.headlineLarge",
 )
 replace_once(
     ui,
@@ -806,13 +788,11 @@ replace_once(
             style = MaterialTheme.typography.bodySmall,
         )
 """,
-    """                LocalizedText(
-                    "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFE5C8FF),
-                )
-            }
-        }
+    """        LocalizedText(
+            "视频超分 / 插帧（基于 libvideo2x + FFmpeg + ncnn/Vulkan）",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFFE5C8FF),
+        )
 """,
     "color = Color(0xFFE5C8FF)",
 )
