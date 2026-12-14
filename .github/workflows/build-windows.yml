@@ -1,0 +1,60 @@
+name: Build Windows Video2X EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-video2x-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Prepare Windows Video2X installer
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Download official Video2X Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/k4yt3x/video2x/releases/download/6.4.0/video2x-qt6-windows-amd64-installer.exe"
+          $out = Join-Path $PWD "Video2X-6.4.0-Windows-Installer.exe"
+          Invoke-WebRequest -Uri $url -OutFile $out
+          $item = Get-Item $out
+          if ($item.Length -lt 100MB) {
+            throw "Downloaded installer is unexpectedly small: $($item.Length) bytes"
+          }
+          $stream = [System.IO.File]::OpenRead($out)
+          try {
+            $reader = New-Object System.IO.BinaryReader($stream)
+            if ($reader.ReadUInt16() -ne 0x5A4D) {
+              throw "Downloaded file is not a Windows PE executable (MZ header missing)."
+            }
+          } finally {
+            $stream.Dispose()
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 $out).Hash
+          @(
+            "Product: Video2X Windows GUI"
+            "Version: 6.4.0"
+            "Source: https://github.com/k4yt3x/video2x"
+            "SHA256: $hash"
+            "Purpose: Windows comparison build for the Android Real-ESRGAN performance test."
+          ) | Set-Content -Encoding UTF8 "WINDOWS-BUILD-INFO.txt"
+          Write-Host "Verified installer: $($item.Length) bytes"
+          Write-Host "SHA256: $hash"
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Video2X-Windows-EXE
+          path: |
+            Video2X-6.4.0-Windows-Installer.exe
+            WINDOWS-BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 30
