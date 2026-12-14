@@ -153,56 +153,56 @@ jobs:
               print(f"Patched: {path}")
 
           resize_block = textwrap.dedent("""\
-                  // Convert ncnn::Mat to AVFrame
-                  AVFrame* ai_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
-                  if (ai_frame == nullptr) {
-                      logger()->error("Failed to convert ncnn::Mat to AVFrame");
-                      return AVERROR(ENOMEM);
-                  }
-
-                  if (output_width_ > 0 && output_height_ > 0 &&
-                      (ai_frame->width != output_width_ || ai_frame->height != output_height_)) {
-                      AVFrame* resized_frame = av_frame_alloc();
-                      if (resized_frame == nullptr) {
-                          av_frame_free(&ai_frame);
-                          return AVERROR(ENOMEM);
-                      }
-                      resized_frame->format = out_pix_fmt_;
-                      resized_frame->width = output_width_;
-                      resized_frame->height = output_height_;
-                      if (av_frame_get_buffer(resized_frame, 32) < 0) {
-                          av_frame_free(&resized_frame);
-                          av_frame_free(&ai_frame);
+                      // Convert ncnn::Mat to AVFrame
+                      AVFrame* ai_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
+                      if (ai_frame == nullptr) {
+                          logger()->error("Failed to convert ncnn::Mat to AVFrame");
                           return AVERROR(ENOMEM);
                       }
 
-                      SwsContext* scaler = sws_getContext(
-                          ai_frame->width, ai_frame->height,
-                          static_cast<AVPixelFormat>(ai_frame->format),
-                          output_width_, output_height_, out_pix_fmt_,
-                          SWS_LANCZOS, nullptr, nullptr, nullptr
-                      );
-                      if (scaler == nullptr) {
-                          av_frame_free(&resized_frame);
+                      if (output_width_ > 0 && output_height_ > 0 &&
+                          (ai_frame->width != output_width_ || ai_frame->height != output_height_)) {
+                          AVFrame* resized_frame = av_frame_alloc();
+                          if (resized_frame == nullptr) {
+                              av_frame_free(&ai_frame);
+                              return AVERROR(ENOMEM);
+                          }
+                          resized_frame->format = out_pix_fmt_;
+                          resized_frame->width = output_width_;
+                          resized_frame->height = output_height_;
+                          if (av_frame_get_buffer(resized_frame, 32) < 0) {
+                              av_frame_free(&resized_frame);
+                              av_frame_free(&ai_frame);
+                              return AVERROR(ENOMEM);
+                          }
+
+                          SwsContext* scaler = sws_getContext(
+                              ai_frame->width, ai_frame->height,
+                              static_cast<AVPixelFormat>(ai_frame->format),
+                              output_width_, output_height_, out_pix_fmt_,
+                              SWS_LANCZOS, nullptr, nullptr, nullptr
+                          );
+                          if (scaler == nullptr) {
+                              av_frame_free(&resized_frame);
+                              av_frame_free(&ai_frame);
+                              return AVERROR(ENOMEM);
+                          }
+                          const int scaled_rows = sws_scale(
+                              scaler, ai_frame->data, ai_frame->linesize, 0, ai_frame->height,
+                              resized_frame->data, resized_frame->linesize
+                          );
+                          sws_freeContext(scaler);
+                          if (scaled_rows <= 0) {
+                              av_frame_free(&resized_frame);
+                              av_frame_free(&ai_frame);
+                              return AVERROR(EINVAL);
+                          }
+                          av_frame_copy_props(resized_frame, ai_frame);
                           av_frame_free(&ai_frame);
-                          return AVERROR(ENOMEM);
+                          *out_frame = resized_frame;
+                      } else {
+                          *out_frame = ai_frame;
                       }
-                      const int scaled_rows = sws_scale(
-                          scaler, ai_frame->data, ai_frame->linesize, 0, ai_frame->height,
-                          resized_frame->data, resized_frame->linesize
-                      );
-                      sws_freeContext(scaler);
-                      if (scaled_rows <= 0) {
-                          av_frame_free(&resized_frame);
-                          av_frame_free(&ai_frame);
-                          return AVERROR(EINVAL);
-                      }
-                      av_frame_copy_props(resized_frame, ai_frame);
-                      av_frame_free(&ai_frame);
-                      *out_frame = resized_frame;
-                  } else {
-                      *out_frame = ai_frame;
-                  }
           """)
 
           for header in (
@@ -233,12 +233,12 @@ jobs:
                   "output_width_ = enc_ctx->width;",
               )
               old_frame = textwrap.dedent("""\
-                  // Convert ncnn::Mat to AVFrame
-                  *out_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
-                  if (*out_frame == nullptr) {
-                      logger()->error("Failed to convert ncnn::Mat to AVFrame");
-                      return AVERROR(ENOMEM);
-                  }
+                      // Convert ncnn::Mat to AVFrame
+                      *out_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
+                      if (*out_frame == nullptr) {
+                          logger()->error("Failed to convert ncnn::Mat to AVFrame");
+                          return AVERROR(ENOMEM);
+                      }
           """)
               patch(source, old_frame, resize_block, "SWS_LANCZOS")
           for source, name in (
