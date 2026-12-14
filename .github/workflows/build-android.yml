@@ -128,7 +128,8 @@ jobs:
               }
           """,
               "realesrgan_->tilesize = 160;",
-          )          PY
+          )
+          PY
  
       - name: Add exact output sizing to AI upscalers
         working-directory: video2x-android
