@@ -102,8 +102,8 @@ jobs:
               "scripts/work/video2x/third_party/librealesrgan_ncnn_vulkan/src/realesrgan.cpp",
               "    net.opt.use_int8_arithmetic = false;\n",
               "    net.opt.use_int8_arithmetic = false;\n"
-              "    net.opt.num_threads = 2;  // Limit CPU-side preprocessing on mobile.\n",
-              "net.opt.num_threads = 2;",
+              "    net.opt.num_threads = 3;  // Balanced CPU-side preprocessing on mobile.\n",
+              "net.opt.num_threads = 3;",
           )
           patch(
               "scripts/work/video2x/src/filter_realesrgan.cpp",
@@ -112,17 +112,17 @@ jobs:
               } else if (heap_budget > 550) {
                   realesrgan_->tilesize = 100;
               } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 64;
+                  realesrgan_->tilesize = 96;
               } else {
                   realesrgan_->tilesize = 32;
               }
           """,
               """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 96;
+                  realesrgan_->tilesize = 160;
               } else if (heap_budget > 550) {
                   realesrgan_->tilesize = 64;
               } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 48;
+                  realesrgan_->tilesize = 64;
               } else {
                   realesrgan_->tilesize = 32;
               }
