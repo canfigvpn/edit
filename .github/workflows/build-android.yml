@@ -118,16 +118,20 @@ jobs:
               }
           """,
               """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 176;
+                  realesrgan_->tilesize = 256;
               } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 112;
+                  realesrgan_->tilesize = 160;
               } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 80;
+                  realesrgan_->tilesize = 96;
               } else {
                   realesrgan_->tilesize = 32;
               }
+              logger()->info(
+                  "Real-ESRGAN runtime: gpu_id={} heap_budget={} MiB tile_size={} cpu_threads=3",
+                  gpuid_, heap_budget, realesrgan_->tilesize
+              );
           """,
-              "realesrgan_->tilesize = 176;",
+              "Real-ESRGAN runtime: gpu_id={} heap_budget={} MiB tile_size={}",
           )
           PY
  
