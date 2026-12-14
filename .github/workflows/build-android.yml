@@ -131,7 +131,7 @@ jobs:
           )
           PY
  
-      - name: Apply mobile GPU memory and CPU limits
+            - name: Add exact output sizing to AI upscalers
         working-directory: video2x-android
         shell: bash
         run: |
@@ -141,49 +141,133 @@ jobs:
 
           def patch(path, old, new, marker):
               p = Path(path)
-              if not p.is_file():
-                  raise SystemExit(f"Required source missing: {path}")
               text = p.read_text()
               if marker in text:
                   print(f"Already patched: {path}")
                   return
               count = text.count(old)
               if count != 1:
-                  raise SystemExit(f"Unsafe patch in {path}: expected one anchor, found {count}")
+                  raise SystemExit(f"Unsafe target-size patch in {path}: expected one anchor, found {count}")
               p.write_text(text.replace(old, new, 1))
               print(f"Patched: {path}")
 
-          patch(
-              "scripts/work/video2x/third_party/librealesrgan_ncnn_vulkan/src/realesrgan.cpp",
-              "    net.opt.use_int8_arithmetic = false;\n",
-              "    net.opt.use_int8_arithmetic = false;\n"
-              "    net.opt.num_threads = 2;  // Limit CPU-side preprocessing on mobile.\n",
-              "net.opt.num_threads = 2;",
-          )
-          patch(
+          resize_block = """    // Convert ncnn::Mat to AVFrame
+              AVFrame* ai_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
+              if (ai_frame == nullptr) {
+                  logger()->error("Failed to convert ncnn::Mat to AVFrame");
+                  return AVERROR(ENOMEM);
+              }
+
+              if (output_width_ > 0 && output_height_ > 0 &&
+                  (ai_frame->width != output_width_ || ai_frame->height != output_height_)) {
+                  AVFrame* resized_frame = av_frame_alloc();
+                  if (resized_frame == nullptr) {
+                      av_frame_free(&ai_frame);
+                      return AVERROR(ENOMEM);
+                  }
+                  resized_frame->format = out_pix_fmt_;
+                  resized_frame->width = output_width_;
+                  resized_frame->height = output_height_;
+                  if (av_frame_get_buffer(resized_frame, 32) < 0) {
+                      av_frame_free(&resized_frame);
+                      av_frame_free(&ai_frame);
+                      return AVERROR(ENOMEM);
+                  }
+
+                  SwsContext* scaler = sws_getContext(
+                      ai_frame->width, ai_frame->height,
+                      static_cast<AVPixelFormat>(ai_frame->format),
+                      output_width_, output_height_, out_pix_fmt_,
+                      SWS_LANCZOS, nullptr, nullptr, nullptr
+                  );
+                  if (scaler == nullptr) {
+                      av_frame_free(&resized_frame);
+                      av_frame_free(&ai_frame);
+                      return AVERROR(ENOMEM);
+                  }
+                  const int scaled_rows = sws_scale(
+                      scaler, ai_frame->data, ai_frame->linesize, 0, ai_frame->height,
+                      resized_frame->data, resized_frame->linesize
+                  );
+                  sws_freeContext(scaler);
+                  if (scaled_rows <= 0) {
+                      av_frame_free(&resized_frame);
+                      av_frame_free(&ai_frame);
+                      return AVERROR(EINVAL);
+                  }
+                  av_frame_copy_props(resized_frame, ai_frame);
+                  av_frame_free(&ai_frame);
+                  *out_frame = resized_frame;
+              } else {
+                  *out_frame = ai_frame;
+              }
+          """
+
+          for header in (
+              "scripts/work/video2x/include/libvideo2x/filter_realesrgan.h",
+              "scripts/work/video2x/include/libvideo2x/filter_realcugan.h",
+          ):
+              patch(
+                  header,
+                  "    AVPixelFormat out_pix_fmt_;",
+                  "    AVPixelFormat out_pix_fmt_;\\n    int output_width_ = 0;\\n    int output_height_ = 0;",
+                  "int output_width_ = 0;",
+              )
+
+          for source in (
               "scripts/work/video2x/src/filter_realesrgan.cpp",
-              """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 200;
-              } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 100;
-              } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 64;
-              } else {
-                  realesrgan_->tilesize = 32;
+              "scripts/work/video2x/src/filter_realcugan.cpp",
+          ):
+              patch(
+                  source,
+                  "#include <cstdio>\\n",
+                  "#include <cstdio>\\n#include <libswscale/swscale.h>\\n",
+                  "#include <libswscale/swscale.h>",
+              )
+              patch(
+                  source,
+                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\\n",
+                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\\n    output_width_ = enc_ctx->width;\\n    output_height_ = enc_ctx->height;\\n",
+                  "output_width_ = enc_ctx->width;",
+              )
+              old_frame = """    // Convert ncnn::Mat to AVFrame
+              *out_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
+              if (*out_frame == nullptr) {
+                  logger()->error("Failed to convert ncnn::Mat to AVFrame");
+                  return AVERROR(ENOMEM);
               }
-          """,
-              """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 96;
-              } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 64;
-              } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 48;
-              } else {
-                  realesrgan_->tilesize = 32;
-              }
-          """,
-              "realesrgan_->tilesize = 96;",
-          )
+          """
+              patch(source, old_frame, resize_block, "SWS_LANCZOS")
+          for source, name in (
+              ("scripts/work/video2x/src/filter_realesrgan.cpp", "FilterRealesrgan"),
+              ("scripts/work/video2x/src/filter_realcugan.cpp", "FilterRealcugan"),
+          ):
+              old_dims = f"""void {name}::get_output_dimensions(
+              const ProcessorConfig&,
+              int in_width,
+              int in_height,
+              int& out_width,
+              int& out_height
+          ) const {{
+              out_width = in_width * scaling_factor_;
+              out_height = in_height * scaling_factor_;
+          }}"""
+              new_dims = f"""void {name}::get_output_dimensions(
+              const ProcessorConfig& proc_cfg,
+              int in_width,
+              int in_height,
+              int& out_width,
+              int& out_height
+          ) const {{
+              if (proc_cfg.width > 0 && proc_cfg.height > 0) {{
+                  out_width = proc_cfg.width;
+                  out_height = proc_cfg.height;
+              }} else {{
+                  out_width = in_width * scaling_factor_;
+                  out_height = in_height * scaling_factor_;
+              }}
+          }}"""
+              patch(source, old_dims, new_dims, "proc_cfg.width > 0 && proc_cfg.height > 0")
           PY
 
       - name: Patch FFmpeg Vulkan portability compatibility
@@ -248,6 +332,9 @@ jobs:
           rm -f \
             app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.bin \
             app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.bin
+          # The generic and anime-video models cover the useful live-action/anime cases.
+          # Drop the redundant anime-plus weight set from the installable APK.
+          rm -f app/src/main/assets/models/realesrgan/realesrgan-plus-anime-*
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.bin
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.param
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.param
@@ -278,10 +365,7 @@ jobs:
           import zipfile
 
           apk = sys.argv[1]
-          expected_rife = {
-              "rife-v4", "rife-v4.25", "rife-v4.25-lite",
-              "rife-v4.26", "rife-v4.6",
-          }
+          expected_rife = {"rife-v4.25-lite", "rife-v4.6"}
           required_native = {
               "libvideo2x.so", "libavcodec.so", "libavformat.so",
               "libavfilter.so", "libavutil.so", "libswscale.so",
