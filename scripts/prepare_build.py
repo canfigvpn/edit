@@ -588,8 +588,266 @@ for ui_name in ("MainActivity.kt", "SettingsScreen.kt", "RotationScreen.kt"):
 
 print("[i18n] three-language switcher and UI localization patches applied")
 
+
 print("[optimize] all source patches applied")
 
+# Input probing and exact target-resolution selection.
+main_ui = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
+processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
+replace_once(
+    main_ui,
+    "import android.app.Application\n",
+    "import android.app.Application\nimport android.graphics.BitmapFactory\nimport android.media.MediaMetadataRetriever\n",
+    "import android.media.MediaMetadataRetriever",
+)
+replace_once(
+    main_ui,
+    """    var isImageInput by mutableStateOf(false)
+        private set
+
+    var permGranted by mutableStateOf(true)
+""",
+    """    var isImageInput by mutableStateOf(false)
+        private set
+
+    var inputWidth by mutableStateOf(0)
+        private set
+    var inputHeight by mutableStateOf(0)
+        private set
+    var targetResolution by mutableStateOf(720)
+
+    private fun evenDimension(value: Double): Int =
+        ((value.toInt() / 2) * 2).coerceAtLeast(2)
+
+    val targetWidth: Int
+        get() {
+            val shortSide = minOf(inputWidth, inputHeight)
+            return if (shortSide > 0) evenDimension(inputWidth.toDouble() * targetResolution / shortSide) else 0
+        }
+
+    val targetHeight: Int
+        get() {
+            val shortSide = minOf(inputWidth, inputHeight)
+            return if (shortSide > 0) evenDimension(inputHeight.toDouble() * targetResolution / shortSide) else 0
+        }
+
+    fun setTargetResolution(value: Int) {
+        if (value in listOf(560, 720, 1080, 1440, 2160)) {
+            targetResolution = value
+            updateEsrganScale()
+        }
+    }
+
+    fun updateEsrganScale() {
+        val shortSide = minOf(inputWidth, inputHeight)
+        if (shortSide <= 0) return
+        val requiredScale = targetResolution.toDouble() / shortSide
+        esrganScale = esrganModel.scales.firstOrNull { it.toDouble() >= requiredScale }
+            ?: esrganModel.scales.last()
+    }
+
+    var permGranted by mutableStateOf(true)
+""",
+    "var targetResolution by mutableStateOf(720)",
+)
+replace_once(
+    main_ui,
+    "    var algo by mutableStateOf(Algo.ANIME4K)\n",
+    "    var algo by mutableStateOf(Algo.REALESRGAN)\n",
+    "var algo by mutableStateOf(Algo.REALESRGAN)",
+)
+replace_once(
+    main_ui,
+    """        if (isImageInput && algo == Algo.RIFE) {
+            algo = Algo.REALESRGAN
+        }
+    }
+""",
+    """        if (isImageInput && algo == Algo.RIFE) {
+            algo = Algo.REALESRGAN
+        }
+
+        val selectedUri = uri
+        val imageInput = isImageInput
+        viewModelScope.launch {
+            val size = withContext(Dispatchers.IO) {
+                if (selectedUri == null) {
+                    0 to 0
+                } else if (imageInput) {
+                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    getApplication<Application>().contentResolver.openInputStream(selectedUri).use {
+                        BitmapFactory.decodeStream(it, null, options)
+                    }
+                    options.outWidth to options.outHeight
+                } else {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(getApplication<Application>(), selectedUri)
+                        var width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                        var height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                        val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                        if (rotation == 90 || rotation == 270) {
+                            val swap = width
+                            width = height
+                            height = swap
+                        }
+                        width to height
+                    } finally {
+                        retriever.release()
+                    }
+                }
+            }
+            inputWidth = size.first.coerceAtLeast(0)
+            inputHeight = size.second.coerceAtLeast(0)
+            val shortSide = minOf(inputWidth, inputHeight)
+            if (shortSide > 0) {
+                targetResolution = when {
+                    shortSide < 560 -> 720
+                    shortSide < 900 -> 1080
+                    shortSide < 1400 -> 1440
+                    else -> 2160
+                }
+                updateEsrganScale()
+            }
+        }
+    }
+""",
+    "MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH",
+)
+replace_once(
+    main_ui,
+    """        width = outWidth.toIntOrNull() ?: 0,
+        height = outHeight.toIntOrNull() ?: 0,
+""",
+    """        width = if (algo == Algo.RIFE) 0 else targetWidth,
+        height = if (algo == Algo.RIFE) 0 else targetHeight,
+""",
+    "width = if (algo == Algo.RIFE) 0 else targetWidth",
+)
+replace_once(
+    main_ui,
+    """            width = outWidth.toIntOrNull() ?: 0,
+            height = outHeight.toIntOrNull() ?: 0,
+""",
+    """            width = if (algo == Algo.RIFE) 0 else targetWidth,
+            height = if (algo == Algo.RIFE) 0 else targetHeight,
+""",
+    "height = if (algo == Algo.RIFE) 0 else targetHeight",
+)
+replace_once(
+    main_ui,
+    """        vm.rifeModelId, vm.frameMultiplier, vm.shaderId, vm.outWidth, vm.outHeight,
+        vm.isImageInput,
+""",
+    """        vm.rifeModelId, vm.frameMultiplier, vm.shaderId, vm.targetResolution,
+        vm.inputWidth, vm.inputHeight, vm.isImageInput,
+""",
+    "vm.targetResolution,",
+)
+replace_once(
+    main_ui,
+    """        // ---- 权限 ----
+""",
+    """        if (vm.inputWidth > 0 && vm.inputHeight > 0 && vm.algo != Algo.RIFE) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF171329)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LocalizedText("输入分辨率")
+                    LocalizedText("${vm.inputWidth} × ${vm.inputHeight}")
+                    LocalizedText("目标分辨率")
+                    IntDropdown("", listOf(560, 720, 1080, 1440, 2160), vm.targetResolution) {
+                        vm.setTargetResolution(it)
+                    }
+                    LocalizedText("预计输出：${vm.targetWidth} × ${vm.targetHeight}")
+                }
+            }
+        }
+
+        // ---- 权限 ----
+""",
+    "LocalizedText(\"目标分辨率\")",
+)
+replace_once(
+    main_ui,
+    """                IntDropdown("输出倍率", listOf(1, 2, 3, 4), vm.anime4kScale) { vm.anime4kScale = it }
+
+                // 目标尺寸默认按「输入分辨率 × 倍率」自动计算；
+                // 仅当需要非整数倍的尺寸时才手填（宽高需同时填写才生效）。
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = vm.outWidth,
+                        onValueChange = { vm.outWidth = it.filter(Char::isDigit) },
+                        label = { LocalizedText("手动宽（可选）") },
+                        modifier = Modifier.width(150.dp),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    OutlinedTextField(
+                        value = vm.outHeight,
+                        onValueChange = { vm.outHeight = it.filter(Char::isDigit) },
+                        label = { LocalizedText("手动高（可选）") },
+                        modifier = Modifier.width(150.dp),
+                        singleLine = true,
+                    )
+                }
+                LocalizedText(
+                    "留空 = 按「输入分辨率 × 倍率」自动计算（推荐）；填写则按填写尺寸输出。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+""",
+    "",
+    "remove obsolete manual resolution controls",
+)
+replace_once(
+    main_ui,
+    """                IntDropdown("超分倍率", vm.esrganModel.scales, vm.esrganScale) { vm.esrganScale = it }
+""",
+    """                LocalizedText("模型倍率会根据目标分辨率自动选择：x${vm.esrganScale}")
+""",
+    "模型倍率会根据目标分辨率自动选择",
+)
+spec = ROOT / "app/src/main/java/com/video2x/android/AlgorithmSpec.kt"
+replace_once(
+    spec,
+    """    val esrganModels = listOf(
+        EsrganModel("realesr-animevideov3", "realesr-animevideov3（动画视频，推荐）", listOf(2, 3, 4)),
+        EsrganModel("realesrgan-plus", "realesrgan-plus（通用，仅 x4）", listOf(4)),
+        EsrganModel("realesrgan-plus-anime", "realesrgan-plus-anime（动画，仅 x4）", listOf(4)),
+        EsrganModel("realesr-generalv3", "realesr-generalv3（通用，仅 x4）", listOf(4)),
+    )
+""",
+    """    val esrganModels = listOf(
+        EsrganModel("realesr-generalv3", "realesr-generalv3（فیلم و ویدئوی معمولی）", listOf(4)),
+        EsrganModel("realesrgan-plus", "realesrgan-plus（جزئیات بیشتر، x4）", listOf(4)),
+        EsrganModel("realesr-animevideov3", "realesr-animevideov3（انیمه و انیمیشن）", listOf(2, 3, 4)),
+    )
+""",
+    "realesr-generalv3 film-first model catalog",
+)
+replace_once(
+    processing,
+    "            val nativeW = if (req.algo.needsDimensions) outW else 0\n            val nativeH = if (req.algo.needsDimensions) outH else 0\n",
+    "            val nativeW = if (req.algo == Algo.RIFE) 0 else outW\n            val nativeH = if (req.algo == Algo.RIFE) 0 else outH\n",
+    "native target dimensions for ncnn upscalers",
+)
+
+# Add translations for the new resolution controls.
+loc_path = ROOT / "app/src/main/java/com/video2x/android/Localization.kt"
+loc_text = loc_path.read_text(encoding="utf-8")
+loc_text = loc_text.replace(
+    '        if (source == "空闲") return label("", "Idle", "آماده")\n',
+    '        if (source == "输入分辨率") return label("", "Input resolution", "وضوح ورودی")\n'
+    '        if (source == "目标分辨率") return label("", "Target resolution", "وضوح خروجی")\n'
+    '        if (source.startsWith("预计输出：")) return label("", "Estimated output: ", "خروجی تقریبی: ") + source.substringAfter("：")\n'
+    '        if (source == "空闲") return label("", "Idle", "آماده")\n',
+)
+loc_path.write_text(loc_text, encoding="utf-8")
+
+print("[resolution] automatic input probing and exact target-size selection applied")
 
 # Mobile UX, background-task lifecycle, and thermal-load safeguards.
 processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
