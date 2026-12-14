@@ -704,28 +704,56 @@ replace_once(
             // --- 输入尺寸探测""",
     "if (abortRequested) {",
 )
-replace_once(processing, """            val worker = async(Dispatchers.IO) {
+replace_once(
+    processing,
+    """            val worker = async(Dispatchers.IO) {
                 if (req.transform != 0) {
-""", """            val worker = async(Dispatchers.IO) {
-                // Yield CPU scheduling priority to foreground apps and restore the
-                // pooled dispatcher thread priority when native processing returns.
-                val oldPriority = android.os.Process.getThreadPriority(android.os.Process.myTid())
-                try {
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    if (abortRequested) return@async -2
-                    if (req.transform != 0) {
-""", "val oldPriority = android.os.Process.getThreadPriority")
-replace_once(processing, """                    }
+""",
+    """            val worker = async(Dispatchers.IO) {
+                withBackgroundPriority {
+                if (abortRequested) {
+                    -2
+                } else if (req.transform != 0) {
+""",
+    "withBackgroundPriority {",
+)
+replace_once(
+    processing,
+    """                    }
                 }
             }
 
-            // 处理期间周期性落盘""", """                    }
-                } finally {
-                    android.os.Process.setThreadPriority(oldPriority)
+            // 处理期间周期性落盘""",
+    """                    }
                 }
+                } // withBackgroundPriority
             }
 
-            // 处理期间周期性落盘""", "android.os.Process.setThreadPriority(oldPriority)")
+            // 处理期间周期性落盘""",
+    "} // withBackgroundPriority",
+)
+replace_once(
+    processing,
+    """    /** 向日志文件追加一行应用侧诊断信息 */
+    private fun appendLog(path: String, msg: String) {
+""",
+    """    /** Run native processing at background thread priority and always restore it. */
+    private inline fun <T> withBackgroundPriority(block: () -> T): T {
+        val tid = android.os.Process.myTid()
+        val previous = android.os.Process.getThreadPriority(tid)
+        return try {
+            android.os.Process.setThreadPriority(tid, android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            block()
+        } finally {
+            android.os.Process.setThreadPriority(tid, previous)
+        }
+    }
+
+    /** 向日志文件追加一行应用侧诊断信息 */
+    private fun appendLog(path: String, msg: String) {
+""",
+    "withBackgroundPriority helper",
+)
 replace_once(processing, """        } finally {
             ProcessBus.request = null
             delay(1200)
