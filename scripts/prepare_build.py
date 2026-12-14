@@ -1049,12 +1049,12 @@ replace_once(
                 if (req.transform != 0) {
 """,
     """            val worker = async(Dispatchers.IO) {
-                withBackgroundPriority {
+                withNormalPriority {
                 if (abortRequested) {
                     -2
                 } else if (req.transform != 0) {
 """,
-    "withBackgroundPriority {",
+    "withNormalPriority {",
 )
 replace_once(
     processing,
@@ -1065,19 +1065,19 @@ replace_once(
             // 处理期间周期性落盘""",
     """                    }
                 }
-                } // withBackgroundPriority
+                } // withNormalPriority
             }
 
             // 处理期间周期性落盘""",
-    "} // withBackgroundPriority",
+    "} // withNormalPriority",
 )
 replace_once(
     processing,
     """    /** 向日志文件追加一行应用侧诊断信息 */
     private fun appendLog(path: String, msg: String) {
 """,
-    """    /** Run native processing at background thread priority and always restore it. */
-    private inline fun <T> withBackgroundPriority(block: () -> T): T {
+    """    /** Run native processing at normal thread priority and always restore it. */
+    private inline fun <T> withNormalPriority(block: () -> T): T {
         val tid = android.os.Process.myTid()
         val previous = android.os.Process.getThreadPriority(tid)
         return try {
@@ -1091,7 +1091,7 @@ replace_once(
     /** 向日志文件追加一行应用侧诊断信息 */
     private fun appendLog(path: String, msg: String) {
 """,
-    "withBackgroundPriority helper",
+    "withNormalPriority helper",
 )
 replace_once(processing, """        } finally {
             ProcessBus.request = null
@@ -1129,18 +1129,18 @@ native = ROOT / "app/src/main/cpp/video2x_jni.cpp"
 replace_once(native, """    video2x::encoder::EncoderConfig enc_cfg;
     enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
 """, """    video2x::encoder::EncoderConfig enc_cfg;
-    enc_cfg.thread_count = 0;  // Let FFmpeg choose available CPU workers.
+    enc_cfg.thread_count = 3;  // Balanced CPU encoding for mobile devices.
     enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
 """, "enc_cfg.thread_count = 2;")
 replace_once(native, "            c.num_threads = 0;          // 0 = 自动\n",
-    "            c.num_threads = 0;          // Let the runtime choose CPU workers.\n",
+    "            c.num_threads = 3;          // Balanced CPU preprocessing for mobile devices.\n",
     "c.num_threads = 2;          // Bound CPU workers")
 replace_once(native, "    enc_ctx->thread_count = 0;  // 自动\n",
-    "    enc_ctx->thread_count = 0;  // Let FFmpeg choose available CPU workers.\n",
+    "    enc_ctx->thread_count = 3;  // Balanced CPU encoding for mobile devices.\n",
     "enc_ctx->thread_count = 2;  // Mobile-safe")
 anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
 replace_once(anime, "        enc->thread_count = 0;\n",
-    "        enc->thread_count = 0;  // Let FFmpeg choose available CPU workers.\n",
+    "        enc->thread_count = 3;  // Balanced CPU encoding for mobile devices.\n",
     "enc->thread_count = 2;  // Mobile-safe")
 
 # Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
