@@ -18,6 +18,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download official Video2X Windows installer
         shell: pwsh
         run: |
@@ -45,16 +48,18 @@ jobs:
             "Source: https://github.com/k4yt3x/video2x"
             "SHA256: $hash"
             "Purpose: Windows comparison build for the Android Real-ESRGAN performance test."
+            "Launcher: Install-Video2X.cmd checks and installs the official Vulkan Runtime when needed."
           ) | Set-Content -Encoding UTF8 "WINDOWS-BUILD-INFO.txt"
           Write-Host "Verified installer: $($item.Length) bytes"
           Write-Host "SHA256: $hash"
 
-      - name: Upload Windows EXE
+      - name: Upload Windows installer and Vulkan bootstrap
         uses: actions/upload-artifact@v4
         with:
           name: Video2X-Windows-EXE
           path: |
             Video2X-6.4.0-Windows-Installer.exe
+            Install-Video2X.cmd
             WINDOWS-BUILD-INFO.txt
           if-no-files-found: error
           retention-days: 30
