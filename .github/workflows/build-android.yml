@@ -138,6 +138,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import textwrap
 
           def patch(path, old, new, marker):
               p = Path(path)
@@ -151,7 +152,8 @@ jobs:
               p.write_text(text.replace(old, new, 1))
               print(f"Patched: {path}")
 
-          resize_block = """    // Convert ncnn::Mat to AVFrame
+          resize_block = textwrap.dedent("""\
+              // Convert ncnn::Mat to AVFrame
               AVFrame* ai_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
               if (ai_frame == nullptr) {
                   logger()->error("Failed to convert ncnn::Mat to AVFrame");
@@ -201,7 +203,7 @@ jobs:
               } else {
                   *out_frame = ai_frame;
               }
-          """
+          """)
 
           for header in (
               "scripts/work/video2x/include/libvideo2x/filter_realesrgan.h",
@@ -210,7 +212,7 @@ jobs:
               patch(
                   header,
                   "    AVPixelFormat out_pix_fmt_;",
-                  "    AVPixelFormat out_pix_fmt_;\\n    int output_width_ = 0;\\n    int output_height_ = 0;",
+                  "    AVPixelFormat out_pix_fmt_;\n    int output_width_ = 0;\n    int output_height_ = 0;",
                   "int output_width_ = 0;",
               )
 
@@ -220,29 +222,31 @@ jobs:
           ):
               patch(
                   source,
-                  "#include <cstdio>\\n",
-                  "#include <cstdio>\\n#include <libswscale/swscale.h>\\n",
+                  "#include <cstdio>\n",
+                  "#include <cstdio>\n#include <libswscale/swscale.h>\n",
                   "#include <libswscale/swscale.h>",
               )
               patch(
                   source,
-                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\\n",
-                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\\n    output_width_ = enc_ctx->width;\\n    output_height_ = enc_ctx->height;\\n",
+                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\n",
+                  "    out_pix_fmt_ = enc_ctx->pix_fmt;\n    output_width_ = enc_ctx->width;\n    output_height_ = enc_ctx->height;\n",
                   "output_width_ = enc_ctx->width;",
               )
-              old_frame = """    // Convert ncnn::Mat to AVFrame
+              old_frame = textwrap.dedent("""\
+              // Convert ncnn::Mat to AVFrame
               *out_frame = conversions::ncnn_mat_to_avframe(out_mat, out_pix_fmt_);
               if (*out_frame == nullptr) {
                   logger()->error("Failed to convert ncnn::Mat to AVFrame");
                   return AVERROR(ENOMEM);
               }
-          """
+          """)
               patch(source, old_frame, resize_block, "SWS_LANCZOS")
           for source, name in (
               ("scripts/work/video2x/src/filter_realesrgan.cpp", "FilterRealesrgan"),
               ("scripts/work/video2x/src/filter_realcugan.cpp", "FilterRealcugan"),
           ):
-              old_dims = f"""void {name}::get_output_dimensions(
+              old_dims = textwrap.dedent(f"""\
+              void {name}::get_output_dimensions(
               const ProcessorConfig&,
               int in_width,
               int in_height,
@@ -251,8 +255,9 @@ jobs:
           ) const {{
               out_width = in_width * scaling_factor_;
               out_height = in_height * scaling_factor_;
-          }}"""
-              new_dims = f"""void {name}::get_output_dimensions(
+          }}""")
+              new_dims = textwrap.dedent(f"""\
+              void {name}::get_output_dimensions(
               const ProcessorConfig& proc_cfg,
               int in_width,
               int in_height,
@@ -266,7 +271,7 @@ jobs:
                   out_width = in_width * scaling_factor_;
                   out_height = in_height * scaling_factor_;
               }}
-          }}"""
+          }}""")
               patch(source, old_dims, new_dims, "proc_cfg.width > 0 && proc_cfg.height > 0")
           PY
 
