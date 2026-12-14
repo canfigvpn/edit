@@ -1143,6 +1143,125 @@ replace_once(anime, "        enc->thread_count = 0;\n",
     "        enc->thread_count = 3;  // Balanced CPU encoding for mobile devices.\n",
     "enc->thread_count = 3;  // Balanced CPU encoding")
 
+# Make abort requests race-safe while the native processor is still initializing.
+# The old implementation could lose a stop tap if it arrived before g_proc was
+# published; it also called processor->abort() while holding the global mutex.
+native = ROOT / "app/src/main/cpp/video2x_jni.cpp"
+replace_once(
+    native,
+    "std::shared_ptr<video2x::VideoProcessor> g_proc;\\n",
+    "std::shared_ptr<video2x::VideoProcessor> g_proc;\\n"
+    "std::atomic<bool> g_abort_requested{false};\\n",
+    "g_abort_requested{false}",
+)
+replace_once(
+    native,
+    """        {
+            std::lock_guard<std::mutex> lk(g_mutex);
+            g_proc = proc;
+        }
+
+        const int ret = proc->process(in, out);
+""",
+    """        {
+            std::lock_guard<std::mutex> lk(g_mutex);
+            g_proc = proc;
+        }
+
+        // If Stop was tapped during processor initialization, carry the
+        // latched request into the newly-created native processor.
+        if (g_abort_requested.load(std::memory_order_acquire)) {
+            proc->abort();
+        }
+        const int ret = proc->process(in, out);
+""",
+    "carry the latched request",
+)
+replace_once(
+    native,
+    """JNIEXPORT void JNICALL
+Java_com_video2x_android_Video2XNative_abort(JNIEnv* /*env*/, jobject /*thiz*/) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (g_proc) {
+        g_proc->abort();
+        LOGI("abort requested (supersample)");
+    }
+    g_rotate_abort.store(true);
+    a4k_request_abort();
+    LOGI("abort requested (rotate/anime4k)");
+}
+""",
+    """JNIEXPORT void JNICALL
+Java_com_video2x_android_Video2XNative_resetAbort(JNIEnv* /*env*/, jobject /*thiz*/) {
+    g_abort_requested.store(false, std::memory_order_release);
+    g_rotate_abort.store(false, std::memory_order_release);
+    a4k_reset_abort();
+}
+
+JNIEXPORT void JNICALL
+Java_com_video2x_android_Video2XNative_abort(JNIEnv* /*env*/, jobject /*thiz*/) {
+    g_abort_requested.store(true, std::memory_order_release);
+    std::shared_ptr<video2x::VideoProcessor> proc;
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        proc = g_proc;
+    }
+    if (proc) {
+        proc->abort();
+        LOGI("abort requested (supersample)");
+    }
+    g_rotate_abort.store(true, std::memory_order_release);
+    a4k_request_abort();
+    LOGI("abort requested (rotate/anime4k)");
+}
+""",
+    "Java_com_video2x_android_Video2XNative_resetAbort",
+)
+replace_once(
+    native,
+    "    g_rotate_abort.store(false);\\n    g_rotate_frames.store(0);",
+    "    g_rotate_frames.store(0);",
+    "g_rotate_abort.store(false) removed from task entry",
+)
+
+anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
+replace_once(
+    anime,
+    "void a4k_request_abort() { g_abort.store(true); }",
+    "void a4k_request_abort() { g_abort.store(true); }\\nvoid a4k_reset_abort() { g_abort.store(false); }",
+    "void a4k_reset_abort()",
+)
+replace_once(
+    anime,
+    "    g_abort.store(false);\\n    g_frames.store(0);",
+    "    g_frames.store(0);",
+    "g_abort.store(false) removed from Anime4K task entry",
+)
+
+bridge = ROOT / "app/src/main/cpp/anime4k_bridge.h"
+replace_once(
+    bridge,
+    "void a4k_request_abort();",
+    "void a4k_request_abort();\\nvoid a4k_reset_abort();",
+    "void a4k_reset_abort();",
+)
+
+native_api = ROOT / "app/src/main/java/com/video2x/android/Video2XNative.kt"
+replace_once(
+    native_api,
+    "    external fun abort()",
+    "    external fun resetAbort()\\n\\n    external fun abort()",
+    "external fun resetAbort()",
+)
+
+processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
+replace_once(
+    processing,
+    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\\n        val ctx: Context = applicationContext",
+    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\\n        Video2XNative.resetAbort()\\n        val ctx: Context = applicationContext",
+    "Video2XNative.resetAbort()",
+)
+
 # Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
 ui = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
 replace_once(
