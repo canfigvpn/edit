@@ -799,8 +799,23 @@ replace_once(
                     style = MaterialTheme.typography.bodySmall,
                 )
 """,
-    "",
+    "// Target dimensions are selected above and applied to every AI upscaler.",
     "remove obsolete manual resolution controls",
+)
+replace_once(
+    main_ui,
+    """                    onSelect = { m ->
+                        vm.esrganModelId = m.id
+                        // 新模型可能不支持当前倍率，回退到它的第一个可用倍率
+                        if (vm.esrganScale !in m.scales) vm.esrganScale = m.scales.first()
+                    },
+""",
+    """                    onSelect = { m ->
+                        vm.esrganModelId = m.id
+                        vm.updateEsrganScale()
+                    },
+""",
+    "vm.updateEsrganScale()",
 )
 replace_once(
     main_ui,
@@ -821,9 +836,9 @@ replace_once(
     )
 """,
     """    val esrganModels = listOf(
-        EsrganModel("realesr-generalv3", "realesr-generalv3（فیلم و ویدئوی معمولی）", listOf(4)),
-        EsrganModel("realesrgan-plus", "realesrgan-plus（جزئیات بیشتر، x4）", listOf(4)),
-        EsrganModel("realesr-animevideov3", "realesr-animevideov3（انیمه و انیمیشن）", listOf(2, 3, 4)),
+        EsrganModel("realesr-generalv3", "realesr-generalv3（真人视频通用）", listOf(4)),
+        EsrganModel("realesrgan-plus", "realesrgan-plus（细节增强，x4）", listOf(4)),
+        EsrganModel("realesr-animevideov3", "realesr-animevideov3（动画视频）", listOf(2, 3, 4)),
     )
 """,
     "realesr-generalv3 film-first model catalog",
