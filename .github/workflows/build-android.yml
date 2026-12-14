@@ -245,8 +245,7 @@ jobs:
               ("scripts/work/video2x/src/filter_realesrgan.cpp", "FilterRealesrgan"),
               ("scripts/work/video2x/src/filter_realcugan.cpp", "FilterRealcugan"),
           ):
-              old_dims = textwrap.dedent(f"""\
-              void {name}::get_output_dimensions(
+              old_dims = f"""void {name}::get_output_dimensions(
               const ProcessorConfig&,
               int in_width,
               int in_height,
@@ -255,9 +254,8 @@ jobs:
           ) const {{
               out_width = in_width * scaling_factor_;
               out_height = in_height * scaling_factor_;
-          }}""")
-              new_dims = textwrap.dedent(f"""\
-              void {name}::get_output_dimensions(
+          }}"""
+              new_dims = f"""void {name}::get_output_dimensions(
               const ProcessorConfig& proc_cfg,
               int in_width,
               int in_height,
@@ -271,7 +269,7 @@ jobs:
                   out_width = in_width * scaling_factor_;
                   out_height = in_height * scaling_factor_;
               }}
-          }}""")
+          }}"""
               patch(source, old_dims, new_dims, "proc_cfg.width > 0 && proc_cfg.height > 0")
           PY
 
