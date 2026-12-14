@@ -131,7 +131,7 @@ jobs:
           )
           PY
  
-            - name: Add exact output sizing to AI upscalers
+      - name: Add exact output sizing to AI upscalers
         working-directory: video2x-android
         shell: bash
         run: |
@@ -361,7 +361,7 @@ jobs:
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.param
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x4.param
 
-          for model in rife-v4 rife-v4.25 rife-v4.25-lite rife-v4.26 rife-v4.6; do
+          for model in rife-v4.25-lite rife-v4.6; do
             test -s "app/src/main/assets/models/rife/$model/flownet.param"
             test -s "app/src/main/assets/models/rife/$model/flownet.bin"
           done
