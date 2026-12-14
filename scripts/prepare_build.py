@@ -1081,7 +1081,7 @@ replace_once(
         val tid = android.os.Process.myTid()
         val previous = android.os.Process.getThreadPriority(tid)
         return try {
-            android.os.Process.setThreadPriority(tid, android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            android.os.Process.setThreadPriority(tid, android.os.Process.THREAD_PRIORITY_DEFAULT)
             block()
         } finally {
             android.os.Process.setThreadPriority(tid, previous)
@@ -1129,18 +1129,18 @@ native = ROOT / "app/src/main/cpp/video2x_jni.cpp"
 replace_once(native, """    video2x::encoder::EncoderConfig enc_cfg;
     enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
 """, """    video2x::encoder::EncoderConfig enc_cfg;
-    enc_cfg.thread_count = 2;  // Mobile-safe CPU budget.
+    enc_cfg.thread_count = 0;  // Let FFmpeg choose available CPU workers.
     enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
 """, "enc_cfg.thread_count = 2;")
 replace_once(native, "            c.num_threads = 0;          // 0 = 自动\n",
-    "            c.num_threads = 2;          // Bound CPU workers on mobile devices.\n",
+    "            c.num_threads = 0;          // Let the runtime choose CPU workers.\n",
     "c.num_threads = 2;          // Bound CPU workers")
 replace_once(native, "    enc_ctx->thread_count = 0;  // 自动\n",
-    "    enc_ctx->thread_count = 2;  // Mobile-safe CPU budget.\n",
+    "    enc_ctx->thread_count = 0;  // Let FFmpeg choose available CPU workers.\n",
     "enc_ctx->thread_count = 2;  // Mobile-safe")
 anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
 replace_once(anime, "        enc->thread_count = 0;\n",
-    "        enc->thread_count = 2;  // Mobile-safe CPU budget.\n",
+    "        enc->thread_count = 0;  // Let FFmpeg choose available CPU workers.\n",
     "enc->thread_count = 2;  // Mobile-safe")
 
 # Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
