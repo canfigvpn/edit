@@ -1131,17 +1131,17 @@ replace_once(native, """    video2x::encoder::EncoderConfig enc_cfg;
 """, """    video2x::encoder::EncoderConfig enc_cfg;
     enc_cfg.thread_count = 3;  // Balanced CPU encoding for mobile devices.
     enc_cfg.codec = codec_name.empty() ? std::string("libx264") : codec_name;
-""", "enc_cfg.thread_count = 2;")
+""", "enc_cfg.thread_count = 3;")
 replace_once(native, "            c.num_threads = 0;          // 0 = 自动\n",
     "            c.num_threads = 3;          // Balanced CPU preprocessing for mobile devices.\n",
-    "c.num_threads = 2;          // Bound CPU workers")
+    "c.num_threads = 3;          // Balanced CPU preprocessing")
 replace_once(native, "    enc_ctx->thread_count = 0;  // 自动\n",
     "    enc_ctx->thread_count = 3;  // Balanced CPU encoding for mobile devices.\n",
-    "enc_ctx->thread_count = 2;  // Mobile-safe")
+    "enc_ctx->thread_count = 3;  // Balanced CPU encoding")
 anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
 replace_once(anime, "        enc->thread_count = 0;\n",
     "        enc->thread_count = 3;  // Balanced CPU encoding for mobile devices.\n",
-    "enc->thread_count = 2;  // Mobile-safe")
+    "enc->thread_count = 3;  // Balanced CPU encoding")
 
 # Maximalist visual identity: dark canvas, neon accents, hero and elevated panels.
 ui = ROOT / "app/src/main/java/com/video2x/android/MainActivity.kt"
