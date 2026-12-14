@@ -112,7 +112,7 @@ jobs:
               } else if (heap_budget > 550) {
                   realesrgan_->tilesize = 100;
               } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 96;
+                  realesrgan_->tilesize = 64;
               } else {
                   realesrgan_->tilesize = 32;
               }
@@ -120,16 +120,15 @@ jobs:
               """    if (heap_budget > 1900) {
                   realesrgan_->tilesize = 160;
               } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 64;
+                  realesrgan_->tilesize = 96;
               } else if (heap_budget > 190) {
                   realesrgan_->tilesize = 64;
               } else {
                   realesrgan_->tilesize = 32;
               }
           """,
-              "realesrgan_->tilesize = 96;",
-          )
-          PY
+              "realesrgan_->tilesize = 160;",
+          )          PY
  
       - name: Add exact output sizing to AI upscalers
         working-directory: video2x-android
