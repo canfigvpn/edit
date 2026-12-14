@@ -670,7 +670,8 @@ replace_once(
         val selectedUri = uri
         val imageInput = isImageInput
         viewModelScope.launch {
-            val size = withContext(Dispatchers.IO) {
+            val size = try {
+                withContext(Dispatchers.IO) {
                 if (selectedUri == null) {
                     0 to 0
                 } else if (imageInput) {
@@ -696,6 +697,9 @@ replace_once(
                         retriever.release()
                     }
                 }
+                }
+            } catch (_: Exception) {
+                0 to 0
             }
             inputWidth = size.first.coerceAtLeast(0)
             inputHeight = size.second.coerceAtLeast(0)
@@ -799,7 +803,7 @@ replace_once(
                     style = MaterialTheme.typography.bodySmall,
                 )
 """,
-    "// Target dimensions are selected above and applied to every AI upscaler.",
+    "// Target dimensions are selected above and applied to every AI upscaler.\n",
     "remove obsolete manual resolution controls",
 )
 replace_once(
@@ -858,6 +862,9 @@ loc_text = loc_text.replace(
     '        if (source == "输入分辨率") return label("", "Input resolution", "وضوح ورودی")\n'
     '        if (source == "目标分辨率") return label("", "Target resolution", "وضوح خروجی")\n'
     '        if (source.startsWith("预计输出：")) return label("", "Estimated output: ", "خروجی تقریبی: ") + source.substringAfter("：")\n'
+    '        if (source.startsWith("realesr-generalv3")) return label("", "Real-ESRGAN General v3 (live-action)", "Real-ESRGAN General v3 (فیلم و ویدئو)")\n'
+    '        if (source.startsWith("realesrgan-plus")) return label("", "Real-ESRGAN Plus (detail, x4)", "Real-ESRGAN Plus (جزئیات بیشتر، x4)")\n'
+    '        if (source.startsWith("realesr-animevideov3")) return label("", "Real-ESRGAN AnimeVideo v3 (anime)", "Real-ESRGAN AnimeVideo v3 (انیمه)")\n'
     '        if (source == "空闲") return label("", "Idle", "آماده")\n',
 )
 loc_path.write_text(loc_text, encoding="utf-8")
