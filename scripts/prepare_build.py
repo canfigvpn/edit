@@ -1149,9 +1149,9 @@ replace_once(anime, "        enc->thread_count = 0;\n",
 native = ROOT / "app/src/main/cpp/video2x_jni.cpp"
 replace_once(
     native,
-    "std::shared_ptr<video2x::VideoProcessor> g_proc;\\n",
-    "std::shared_ptr<video2x::VideoProcessor> g_proc;\\n"
-    "std::atomic<bool> g_abort_requested{false};\\n",
+    "std::shared_ptr<video2x::VideoProcessor> g_proc;\n",
+    "std::shared_ptr<video2x::VideoProcessor> g_proc;\n"
+    "std::atomic<bool> g_abort_requested{false};\n",
     "g_abort_requested{false}",
 )
 replace_once(
@@ -1219,7 +1219,7 @@ Java_com_video2x_android_Video2XNative_abort(JNIEnv* /*env*/, jobject /*thiz*/) 
 )
 replace_once(
     native,
-    "    g_rotate_abort.store(false);\\n    g_rotate_frames.store(0);",
+    "    g_rotate_abort.store(false);\n    g_rotate_frames.store(0);",
     "    g_rotate_frames.store(0);",
     "g_rotate_abort.store(false) removed from task entry",
 )
@@ -1228,12 +1228,12 @@ anime = ROOT / "app/src/main/cpp/anime4k_jni.cpp"
 replace_once(
     anime,
     "void a4k_request_abort() { g_abort.store(true); }",
-    "void a4k_request_abort() { g_abort.store(true); }\\nvoid a4k_reset_abort() { g_abort.store(false); }",
+    "void a4k_request_abort() { g_abort.store(true); }\nvoid a4k_reset_abort() { g_abort.store(false); }",
     "void a4k_reset_abort()",
 )
 replace_once(
     anime,
-    "    g_abort.store(false);\\n    g_frames.store(0);",
+    "    g_abort.store(false);\n    g_frames.store(0);",
     "    g_frames.store(0);",
     "g_abort.store(false) removed from Anime4K task entry",
 )
@@ -1242,7 +1242,7 @@ bridge = ROOT / "app/src/main/cpp/anime4k_bridge.h"
 replace_once(
     bridge,
     "void a4k_request_abort();",
-    "void a4k_request_abort();\\nvoid a4k_reset_abort();",
+    "void a4k_request_abort();\nvoid a4k_reset_abort();",
     "void a4k_reset_abort();",
 )
 
@@ -1250,15 +1250,15 @@ native_api = ROOT / "app/src/main/java/com/video2x/android/Video2XNative.kt"
 replace_once(
     native_api,
     "    external fun abort()",
-    "    external fun resetAbort()\\n\\n    external fun abort()",
+    "    external fun resetAbort()\n\n    external fun abort()",
     "external fun resetAbort()",
 )
 
 processing = ROOT / "app/src/main/java/com/video2x/android/ProcessingService.kt"
 replace_once(
     processing,
-    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\\n        val ctx: Context = applicationContext",
-    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\\n        Video2XNative.resetAbort()\\n        val ctx: Context = applicationContext",
+    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\n        val ctx: Context = applicationContext",
+    "    private suspend fun runTask(req: ProcessRequest) = coroutineScope {\n        Video2XNative.resetAbort()\n        val ctx: Context = applicationContext",
     "Video2XNative.resetAbort()",
 )
 
