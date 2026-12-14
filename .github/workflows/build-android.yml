@@ -105,34 +105,9 @@ jobs:
               "    net.opt.num_threads = 3;  // Balanced CPU-side preprocessing on mobile.\n",
               "net.opt.num_threads = 3;",
           )
-          patch(
-              "scripts/work/video2x/src/filter_realesrgan.cpp",
-              """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 200;
-              } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 100;
-              } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 64;
-              } else {
-                  realesrgan_->tilesize = 32;
-              }
-          """,
-              """    if (heap_budget > 1900) {
-                  realesrgan_->tilesize = 256;
-              } else if (heap_budget > 550) {
-                  realesrgan_->tilesize = 160;
-              } else if (heap_budget > 190) {
-                  realesrgan_->tilesize = 96;
-              } else {
-                  realesrgan_->tilesize = 32;
-              }
-              logger()->info(
-                  "Real-ESRGAN runtime: gpu_id={} heap_budget={} MiB tile_size={} cpu_threads=3",
-                  gpuid_, heap_budget, realesrgan_->tilesize
-              );
-          """,
-              "Real-ESRGAN runtime: gpu_id={} heap_budget={} MiB tile_size={}",
-          )
+          # Tile sizing and GPU-budget diagnostics are applied by the upstream
+          # apply_patches.sh step. Do not patch filter_realesrgan.cpp here:
+          # doing so makes that later patch's original anchor disappear.
           PY
  
       - name: Add exact output sizing to AI upscalers
