@@ -223,8 +223,8 @@ jobs:
               patch(
                   source,
                   "#include <cstdio>\n",
-                  "#include <cstdio>\n#include <libswscale/swscale.h>\n",
-                  "#include <libswscale/swscale.h>",
+                  "#include <cstdio>\nextern \"C\" {\n#include <libswscale/swscale.h>\n}\n",
+                  "extern \"C\" {\n#include <libswscale/swscale.h>\n}",
               )
               patch(
                   source,
