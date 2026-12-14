@@ -340,6 +340,22 @@ jobs:
           # The generic and anime-video models cover the useful live-action/anime cases.
           # Drop the redundant anime-plus weight set from the installable APK.
           rm -f app/src/main/assets/models/realesrgan/realesrgan-plus-anime-*
+          rm -rf app/src/main/assets/models/realcugan/models-se app/src/main/assets/models/realcugan/models-nose
+          find app/src/main/assets/models/realcugan/models-pro -type f \
+            ! -name 'up2x-conservative.*' ! -name 'up3x-conservative.*' -delete
+          rm -f \
+            app/src/main/assets/models/libplacebo/anime4k-v4-a+a.glsl \
+            app/src/main/assets/models/libplacebo/anime4k-v4-b+b.glsl \
+            app/src/main/assets/models/libplacebo/anime4k-v4-c+a.glsl \
+            app/src/main/assets/models/libplacebo/anime4k-v4.1-gan.glsl
+          test -s app/src/main/assets/models/realesrgan/realesr-generalv3-x4.param
+          test -s app/src/main/assets/models/realesrgan/realesr-generalv3-x4.bin
+          test -s app/src/main/assets/models/realesrgan/realesrgan-plus-x4.param
+          test -s app/src/main/assets/models/realesrgan/realesrgan-plus-x4.bin
+          test -s app/src/main/assets/models/realcugan/models-pro/up2x-conservative.param
+          test -s app/src/main/assets/models/realcugan/models-pro/up2x-conservative.bin
+          test -s app/src/main/assets/models/realcugan/models-pro/up3x-conservative.param
+          test -s app/src/main/assets/models/realcugan/models-pro/up3x-conservative.bin
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.bin
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x2.param
           test -s app/src/main/assets/models/realesrgan/realesr-animevideov3-x3.param
