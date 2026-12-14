@@ -103,7 +103,7 @@ cp -a "$MODEL_SOURCE/." "$PREFIX/res/"
 
 RIFE_ROOT="$PREFIX/res/rife"
 [ -d "$RIFE_ROOT" ] || die "RIFE model directory missing: $RIFE_ROOT"
-for model in rife-v4 rife-v4.25 rife-v4.25-lite rife-v4.26 rife-v4.6; do
+for model in rife-v4.25-lite rife-v4.6; do
   [ -s "$RIFE_ROOT/$model/flownet.param" ] || die "Missing required RIFE model file: $model/flownet.param"
   [ -s "$RIFE_ROOT/$model/flownet.bin" ] || die "Missing required RIFE model file: $model/flownet.bin"
 done
@@ -111,7 +111,7 @@ done
 for model_dir in "$RIFE_ROOT"/*; do
   [ -d "$model_dir" ] || continue
   case "$(basename "$model_dir")" in
-    rife-v4|rife-v4.25|rife-v4.25-lite|rife-v4.26|rife-v4.6) ;;
+    rife-v4.25-lite|rife-v4.6) ;;
     *) rm -rf "$model_dir" ;;
   esac
 done
@@ -829,20 +829,6 @@ replace_once(ui, """            MaterialTheme {
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF090714)) {
 """, "colorScheme = darkColorScheme(")
-replace_once(ui, """        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-""", """        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF090714), Color(0xFF17102C), Color(0xFF090714)),
-                ),
-            )
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-""", "Brush.verticalGradient(")
 replace_once(
     ui,
     """                style = MaterialTheme.typography.headlineSmall,
