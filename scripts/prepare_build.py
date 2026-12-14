@@ -831,6 +831,12 @@ replace_once(
 )
 spec = ROOT / "app/src/main/java/com/video2x/android/AlgorithmSpec.kt"
 replace_once(
+    main_ui,
+    "            onSelect = { vm.algo = it },\n",
+    "            onSelect = { vm.algo = it; vm.updateEsrganScale() },\n",
+    "vm.algo = it; vm.updateEsrganScale()",
+)
+replace_once(
     spec,
     """    val esrganModels = listOf(
         EsrganModel("realesr-animevideov3", "realesr-animevideov3（动画视频，推荐）", listOf(2, 3, 4)),
@@ -846,6 +852,59 @@ replace_once(
     )
 """,
     "realesr-generalv3 film-first model catalog",
+)
+replace_once(
+    spec,
+    """    val anime4kShaders = listOf(
+        ModelOption("anime4k-v4-a", "Anime4K v4 A（快速）"),
+        ModelOption("anime4k-v4-b", "Anime4K v4 B（较好）"),
+        ModelOption("anime4k-v4-c", "Anime4K v4 C（最好/较慢）"),
+        ModelOption("anime4k-v4-a+a", "Anime4K v4 A+A"),
+        ModelOption("anime4k-v4-b+b", "Anime4K v4 B+B"),
+        ModelOption("anime4k-v4-c+a", "Anime4K v4 C+A"),
+        ModelOption("anime4k-v4.1-gan", "Anime4K v4.1 GAN"),
+    )
+""",
+    """    val anime4kShaders = listOf(
+        ModelOption("anime4k-v4-a", "Anime4K v4 A（快速）"),
+        ModelOption("anime4k-v4-b", "Anime4K v4 B（高质量）"),
+        ModelOption("anime4k-v4-c", "Anime4K v4 C（最高质量/较慢）"),
+    )
+""",
+    "three reviewed Anime4K shader presets",
+)
+replace_once(
+    spec,
+    """    val cuganCombos = listOf(
+        // models-se
+        CuganCombo("models-se", 2, 0, "models-se · x2 · 无降噪"),
+        CuganCombo("models-se", 2, -1, "models-se · x2 · 保守"),
+        CuganCombo("models-se", 2, 1, "models-se · x2 · 降噪1x"),
+        CuganCombo("models-se", 2, 2, "models-se · x2 · 降噪2x"),
+        CuganCombo("models-se", 2, 3, "models-se · x2 · 降噪3x"),
+        CuganCombo("models-se", 3, -1, "models-se · x3 · 保守"),
+        CuganCombo("models-se", 3, 0, "models-se · x3 · 无降噪"),
+        CuganCombo("models-se", 3, 3, "models-se · x3 · 降噪3x"),
+        CuganCombo("models-se", 4, -1, "models-se · x4 · 保守"),
+        CuganCombo("models-se", 4, 0, "models-se · x4 · 无降噪"),
+        CuganCombo("models-se", 4, 3, "models-se · x4 · 降噪3x"),
+        // models-pro
+        CuganCombo("models-pro", 2, -1, "models-pro · x2 · 保守"),
+        CuganCombo("models-pro", 2, 0, "models-pro · x2 · 无降噪"),
+        CuganCombo("models-pro", 2, 3, "models-pro · x2 · 降噪3x"),
+        CuganCombo("models-pro", 3, -1, "models-pro · x3 · 保守"),
+        CuganCombo("models-pro", 3, 0, "models-pro · x3 · 无降噪"),
+        CuganCombo("models-pro", 3, 3, "models-pro · x3 · 降噪3x"),
+        // models-nose
+        CuganCombo("models-nose", 2, 0, "models-nose · x2 · 无降噪"),
+    )
+""",
+    """    val cuganCombos = listOf(
+        CuganCombo("models-pro", 2, -1, "models-pro · x2 · 保守（高质量）"),
+        CuganCombo("models-pro", 3, -1, "models-pro · x3 · 保守（高质量）"),
+    )
+""",
+    "two useful Real-CUGAN presets",
 )
 replace_once(
     processing,
