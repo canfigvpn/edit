@@ -631,7 +631,7 @@ replace_once(
             return if (shortSide > 0) evenDimension(inputHeight.toDouble() * targetResolution / shortSide) else 0
         }
 
-    fun setTargetResolution(value: Int) {
+    fun selectTargetResolution(value: Int) {
         if (value in listOf(560, 720, 1080, 1440, 2160)) {
             targetResolution = value
             updateEsrganScale()
@@ -764,7 +764,7 @@ replace_once(
                     LocalizedText("${vm.inputWidth} × ${vm.inputHeight}")
                     LocalizedText("目标分辨率")
                     IntDropdown("", listOf(560, 720, 1080, 1440, 2160), vm.targetResolution) {
-                        vm.setTargetResolution(it)
+                        vm.selectTargetResolution(it)
                     }
                     LocalizedText("预计输出：${vm.targetWidth} × ${vm.targetHeight}")
                 }
